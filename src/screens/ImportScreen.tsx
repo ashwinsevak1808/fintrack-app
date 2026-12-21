@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { FileSpreadsheet, FileText, MessageSquareText } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C } from '../theme';
-import { Card, Header, IconCircle, Pill, Screen, Serif, T } from '../ui/kit';
+import { Card, Header, IconCircle, Pill, Screen, T } from '../ui/kit';
 
 const SOURCES: { Icon: LucideIcon; title: string; body: string }[] = [
-  { Icon: FileSpreadsheet, title: 'Excel or CSV sheet', body: 'Your monthly balance sheet, mapped into buckets the same way you fill it today.' },
+  { Icon: FileSpreadsheet, title: 'Excel or CSV sheet', body: 'Your monthly balance sheet, mapped into your allocations the same way you fill it today.' },
   { Icon: FileText, title: 'Bank statement PDF', body: 'ICICI and SBI statements. Each row is matched against entries you already added, so nothing is counted twice.' },
   { Icon: MessageSquareText, title: 'Bank SMS', body: 'Reads only debit and credit alerts from bank senders, on this phone. Asks for SMS permission first.' },
 ];
@@ -16,8 +16,7 @@ export function ImportScreen({ navigation }: any) {
     <Screen>
       <Header title="Import" onBack={() => navigation.goBack()} />
       <View style={{ marginTop: 12 }}>
-        <T v="label">Bring entries in</T>
-        <Serif size={40}>automatically.</Serif>
+        <T v="h1">Bring entries in automatically</T>
         <T v="label" style={{ marginTop: 8 }}>
           This build doesn't read files or SMS yet. These are next, and each will show you the rows before anything is saved.
         </T>

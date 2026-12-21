@@ -1,9 +1,31 @@
-export type BucketId = 'family' | 'personal' | 'biz' | 'rest';
+import type { ColorKey } from './theme';
+
 export type CatId =
   | 'family' | 'emi' | 'utility' | 'invest' | 'other'
   | 'salary' | 'business' | 'refund' | 'opening' | 'transfer';
 export type AccountId = 'icici' | 'sbi';
 export type EntryType = 'out' | 'in' | 'transfer' | 'lent';
+export type AllocKind = 'spend' | 'save' | 'invest';
+
+export interface Allocation {
+  id: string;
+  name: string;
+  icon: string;
+  color: ColorKey;
+  kind: AllocKind;
+  monthly: number;   // default amount planned each month
+  since: string;     // YYYY-MM it starts applying from
+  archived?: string; // YYYY-MM from which it no longer gets money
+}
+
+// Leftover moved out of an allocation when a month is closed.
+export interface Sweep {
+  id: string;
+  month: string;
+  from: string;
+  to: string;
+  amount: number;
+}
 
 export interface Tx {
   id: string;
@@ -11,7 +33,7 @@ export interface Tx {
   amount: number;
   dir: 'in' | 'out' | 'transfer';
   cat: CatId;
-  bucket?: BucketId;
+  alloc?: string;
   title: string;
   note?: string;
   person?: string;
@@ -29,15 +51,17 @@ export interface Loan {
   note?: string;
 }
 
+export type CardTheme = ColorKey | 'silver' | 'black';
+
 export interface BankCard {
   id: string;
   bank: string;
-  short: string;
-  role: string;
+  kind: 'Debit' | 'Credit';
   network: string;
   last4: string;
   expiry: string;
-  tone: 'silver' | 'navy';
+  holder: string;
+  theme: CardTheme;
 }
 
 export interface VaultItem {

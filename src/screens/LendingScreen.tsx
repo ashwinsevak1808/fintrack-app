@@ -5,7 +5,7 @@ import { Loan } from '../types';
 import { C } from '../theme';
 import { fmtDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
-import { Avatar, BigMoney, Button, Card, Divider, Field, Header, IconCircle, Pill, Row, Screen, Section, Segmented, Sheet, StripedBar, T, useRupees } from '../ui/kit';
+import { Avatar, BigMoney, Button, Card, Divider, Field, Header, IconCircle, Pill, Row, Screen, Section, Segmented, Sheet, Bar, T, useRupees } from '../ui/kit';
 
 const SUGGEST_ID = 'seed-12';
 
@@ -33,7 +33,7 @@ export function LendingScreen({ navigation }: any) {
     if (a <= 0) return;
     s.updateLoan(l.id, { returned: l.returned + a });
     if (l.dir === 'lent') s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'in', cat: 'refund', title: `${l.person} repaid`, person: l.person, account: 'icici' });
-    else s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'out', cat: 'other', bucket: 'rest', title: `Repaid ${l.person}`, person: l.person, account: 'icici' });
+    else s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'out', cat: 'other', title: `Repaid ${l.person}`, person: l.person, account: 'icici' });
     setOpen(null);
     setPay('');
   };
@@ -44,7 +44,7 @@ export function LendingScreen({ navigation }: any) {
     if (!name || !(amt > 0)) return;
     s.addLoan({ id: uid(), person: name, amount: amt, date: todayISO(), dir: bDir, returned: 0 });
     if (bDir === 'borrowed') s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'in', cat: 'other', title: `Borrowed from ${name}`, person: name, account: 'icici' });
-    else s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'out', cat: 'other', bucket: 'rest', title: `Lent to ${name}`, person: name, account: 'icici' });
+    else s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'out', cat: 'other', title: `Lent to ${name}`, person: name, account: 'icici' });
     setBorrow(false); setBName(''); setBAmt('');
   };
 
@@ -57,7 +57,7 @@ export function LendingScreen({ navigation }: any) {
             <T v="num" style={{ color: l.dir === 'lent' ? C.up : C.down }}>{rs(pending(l))}</T>
             <T v="caption">of {rs(l.amount)}</T>
           </View>} onPress={() => setOpen(l)} />
-        <StripedBar pct={p} tone={l.dir === 'lent' ? 'up' : 'down'} height={5} />
+        <Bar pct={p} color={l.dir === 'lent' ? C.up : C.down} height={6} />
       </View>
     );
   };

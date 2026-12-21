@@ -3,7 +3,7 @@ import { Animated, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fingerprint } from 'lucide-react-native';
 import { C, F } from '../theme';
-import { Keypad, PinDots, Serif, T, shakeAnim, tap } from '../ui/kit';
+import { Keypad, PinDots, T, shakeAnim, tap } from '../ui/kit';
 import { PIN_KEY, biometricCheck, biometricReady, secureGet, secureSet } from '../lib/secure';
 import { useStore } from '../store';
 
@@ -81,7 +81,7 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             <Text style={{ fontFamily: F.med, fontSize: 21, color: '#fff' }}>AS</Text>
           </View>
           <T v="display" style={{ marginTop: 20, textAlign: 'center' }}>{heading}</T>
-          {mode === 'unlock' && <Serif size={38}>Ashwin</Serif>}
+          {mode === 'unlock' && <T v="display" style={{ color: C.navy }}>Ashwin</T>}
           <T v="caption" style={{ marginTop: 10, textAlign: 'center', maxWidth: 260 }}>{sub}</T>
           <View style={{ marginTop: 24 }}><PinDots count={pin.length} shake={shake} /></View>
           <T v="caption" style={{ marginTop: 12, color: C.down, height: 16 }}>{hint}</T>

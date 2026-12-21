@@ -2,28 +2,28 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, SectionList, TextInput, TextStyle, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Trash2 } from 'lucide-react-native';
-import { BucketId, Tx } from '../types';
-import { ACCOUNTS, BUCKETS, CATS } from '../data/seed';
-import { C, F } from '../theme';
+import { Tx } from '../types';
+import { ACCOUNTS, CATS } from '../data/seed';
+import { C, F, PALETTE } from '../theme';
 import { byDateDesc } from '../lib/calc';
 import { relDay } from '../lib/format';
 import { useStore } from '../store';
 import { BigMoney, Button, Chip, Header, Sheet, T, useRupees } from '../ui/kit';
-import { TxRow, bucketName } from '../ui/parts';
+import { TxRow } from '../ui/parts';
 
-type Filter = 'all' | 'in' | 'out' | BucketId;
+type Filter = string;
 
 export function TransactionsScreen({ navigation, route }: any) {
   const s = useStore();
   const rs = useRupees();
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<Filter>(route.params?.bucket ?? 'all');
+  const [filter, setFilter] = useState<Filter>(route.params?.alloc ?? 'all');
   const [open, setOpen] = useState<Tx | null>(s.tx.find((t) => t.id === route.params?.focus) ?? null);
 
   const sections = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const list = s.tx
-      .filter((t) => filter === 'all' || (filter === 'in' || filter === 'out' ? t.dir === filter : t.bucket === filter))
+      .filter((t) => filter === 'all' || (filter === 'in' || filter === 'out' ? t.dir === filter : t.alloc === filter))
       .filter((t) => !needle || [t.title, t.note, t.person, String(t.amount)].some((x) => x?.toLowerCase().includes(needle)))
       .sort(byDateDesc);
     const groups: { title: string; total: number; data: Tx[] }[] = [];
@@ -36,7 +36,8 @@ export function TransactionsScreen({ navigation, route }: any) {
     return groups;
   }, [s.tx, q, filter]);
 
-  const filters: [Filter, string][] = [['all', 'All'], ['out', 'Spent'], ['in', 'Received'], ...BUCKETS.map((b) => [b.id, b.short] as [Filter, string])];
+  const filters: [Filter, string][] = [['all', 'All'], ['out', 'Spent'], ['in', 'Received'], ...s.allocs.filter((a) => s.tx.some((t) => t.alloc === a.id)).map((a) => [a.id, a.name] as [Filter, string])];
+  const colorOf = (id: string) => { const a = s.allocs.find((x) => x.id === id); return a ? PALETTE[a.color].solid : undefined; };
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
@@ -49,7 +50,7 @@ export function TransactionsScreen({ navigation, route }: any) {
         </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 12 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-        {filters.map(([k, l]) => <Chip key={k} label={l} on={filter === k} onPress={() => setFilter(k)} />)}
+        {filters.map(([k, l]) => <Chip key={k} label={l} color={colorOf(k)} on={filter === k} onPress={() => setFilter(k)} />)}
       </ScrollView>
 
       <SectionList
@@ -76,7 +77,7 @@ export function TransactionsScreen({ navigation, route }: any) {
             <View style={{ marginTop: 14, gap: 8 }}>
               {[
                 ['Category', CATS[open.cat].name],
-                ['Bucket', bucketName(open.bucket)],
+                ['Allocation', s.allocs.find((a) => a.id === open.alloc)?.name ?? ''],
                 ['Account', ACCOUNTS.find((a) => a.id === open.account)?.name ?? ''],
                 ['To', open.toAccount ? ACCOUNTS.find((a) => a.id === open.toAccount)?.name ?? '' : ''],
                 ['Person', open.person ?? ''],

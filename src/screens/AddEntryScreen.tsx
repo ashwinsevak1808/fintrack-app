@@ -3,14 +3,15 @@ import { ScrollView, Text, TextInput, TextStyle, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { AccountId, BucketId, CatId, EntryType } from '../types';
-import { ACCOUNTS, BUCKETS, CATS, IN_CATS, OUT_CATS } from '../data/seed';
-import { C, F } from '../theme';
-import { budgetsFor, inRange, summary } from '../lib/calc';
+import { AccountId, CatId, EntryType } from '../types';
+import { ACCOUNTS, CATS, IN_CATS, OUT_CATS } from '../data/seed';
+import { C, F, PALETTE } from '../theme';
+import { isActive, monthPlan } from '../lib/calc';
+import { iconOf } from '../lib/icons';
 import { addDays, inr, monthKey, relDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Chip, Header, IconBtn, Keypad, Segmented, Sheet, SwipeToConfirm, T, useRupees } from '../ui/kit';
-import { BUCKET_ICON, CAT_ICON } from '../ui/parts';
+import { CAT_ICON } from '../ui/parts';
 
 const MAX = 99999999;
 
@@ -20,7 +21,7 @@ export function AddEntryScreen({ navigation, route }: any) {
   const [type, setType] = useState<EntryType>(route.params?.type ?? 'out');
   const [amount, setAmount] = useState('');
   const [account, setAccount] = useState<AccountId>('icici');
-  const [bucket, setBucket] = useState<BucketId>('personal');
+  const [alloc, setAlloc] = useState<string>(route.params?.alloc ?? 'personal');
   const [cat, setCat] = useState<CatId>(type === 'in' ? 'salary' : 'other');
   const [date, setDate] = useState(todayISO());
   const [title, setTitle] = useState('');
@@ -30,10 +31,11 @@ export function AddEntryScreen({ navigation, route }: any) {
 
   const value = Number(amount || 0);
   const isOut = type === 'out' || type === 'lent';
-  const monthTx = inRange(s.tx, { kind: 'month', month: monthKey(date) });
-  const sum = summary(monthTx);
-  const budget = budgetsFor(sum.tin)[bucket];
-  const leftAfter = budget - (sum.byBucket[bucket] ?? 0) - value;
+  const plan = monthPlan(s, monthKey(date));
+  const row = plan.rows.find((r) => r.a.id === alloc);
+  const budget = row?.planned ?? 0;
+  const leftAfter = (row?.left ?? 0) - value;
+  const choices = s.allocs.filter((a) => isActive(a, monthKey(date)) || a.id === alloc);
   const toAcc: AccountId = account === 'icici' ? 'sbi' : 'icici';
 
   const switchType = (t: EntryType) => {
@@ -60,10 +62,10 @@ export function AddEntryScreen({ navigation, route }: any) {
     if (type === 'transfer') {
       s.addTx({ ...base, dir: 'transfer', cat: 'transfer', title: title.trim() || `Transfer to ${ACCOUNTS.find((a) => a.id === toAcc)!.name}`, toAccount: toAcc });
     } else if (type === 'lent') {
-      s.addTx({ ...base, dir: 'out', cat: 'other', bucket, person: p, title: `Lent to ${p}` });
+      s.addTx({ ...base, dir: 'out', cat: 'other', alloc, person: p, title: `Lent to ${p}` });
       s.addLoan({ id: uid(), person: p!, amount: value, date, dir: 'lent', returned: 0, note: base.note });
     } else {
-      s.addTx({ ...base, dir: type, cat, bucket: type === 'out' ? bucket : undefined, person: p, title: title.trim() || p || CATS[cat].name });
+      s.addTx({ ...base, dir: type, cat, alloc: type === 'out' ? alloc : undefined, person: p, title: title.trim() || p || CATS[cat].name });
     }
     if (monthKey(date) !== s.month) s.setMonth(monthKey(date));
     setDone(`${type === 'in' ? 'Added' : type === 'transfer' ? 'Moved' : type === 'lent' ? 'Lent' : 'Spent'} ${rs(value)}`);
@@ -91,15 +93,15 @@ export function AddEntryScreen({ navigation, route }: any) {
 
           {isOut && (
             <View>
-              <T v="caption" style={{ marginBottom: 8 }}>Bucket</T>
+              <T v="caption" style={{ marginBottom: 8 }}>Allocation</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {BUCKETS.map((b) => <Chip key={b.id} label={b.short} Icon={BUCKET_ICON[b.id]} on={b.id === bucket} onPress={() => setBucket(b.id)} />)}
+                {choices.map((a) => <Chip key={a.id} label={a.name} Icon={iconOf(a.icon)} color={PALETTE[a.color].solid} on={a.id === alloc} onPress={() => setAlloc(a.id)} />)}
               </View>
               {value > 0 && budget > 0 && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
                   {leftAfter < 0 ? <AlertTriangle size={14} color={C.down} /> : <CheckCircle2 size={14} color={C.up} />}
                   <T v="caption" style={{ color: leftAfter < 0 ? C.down : C.up }}>
-                    {leftAfter < 0 ? `Goes ${rs(-leftAfter)} over this bucket` : `${rs(leftAfter)} left in this bucket after this`}
+                    {leftAfter < 0 ? `Goes ${rs(-leftAfter)} over ${row?.a.name}` : `${rs(leftAfter)} left in ${row?.a.name} after this`}
                   </T>
                 </View>
               )}
@@ -137,7 +139,7 @@ export function AddEntryScreen({ navigation, route }: any) {
           <SafeAreaView edges={['bottom']}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', minHeight: 54 }}>
               <Text style={{ fontFamily: F.reg, fontSize: 22, color: 'rgba(255,255,255,0.55)', marginTop: 8, marginRight: 4 }}>₹</Text>
-              <Text style={{ fontFamily: F.light, fontSize: 44, lineHeight: 52, color: value ? '#fff' : 'rgba(255,255,255,0.35)', letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 44, lineHeight: 52, color: value ? '#fff' : 'rgba(255,255,255,0.35)', letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>
                 {amount ? inr(Math.floor(value)) + (amount.includes('.') ? '.' + amount.split('.')[1] : '') : '0'}
               </Text>
             </View>

@@ -7,11 +7,11 @@ import { uid } from '../lib/format';
 import { PIN_KEY, biometricCheck, biometricReady, secureDel, secureGet, vaultKey } from '../lib/secure';
 import { useLock } from '../lock';
 import { useStore } from '../store';
-import { Button, Card, Chip, Divider, Field, IconCircle, Row, Screen, Section, Sheet, T, TitleBar, Toggle } from '../ui/kit';
+import { Button, Card, Chip, Divider, Field, IconCircle, Row, Screen, Section, Sheet, T, Header, Toggle } from '../ui/kit';
 
 const KINDS = ['Govt', 'Bank', 'Investments', 'Other'];
 
-export function ProfileScreen() {
+export function ProfileScreen({ navigation }: any) {
   const s = useStore();
   const { lock } = useLock();
   const [bioOk, setBioOk] = useState(false);
@@ -45,7 +45,7 @@ export function ProfileScreen() {
 
   return (
     <Screen>
-      <TitleBar title="Profile" />
+      <Header title="Profile" onBack={() => navigation.goBack()} />
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: F.med, fontSize: 17, color: '#fff' }}>AS</Text>

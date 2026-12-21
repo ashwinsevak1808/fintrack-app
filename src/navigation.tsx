@@ -4,7 +4,7 @@ import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChartPie, CreditCard, House, Plus, UserRound } from 'lucide-react-native';
+import { ChartColumn, House, Plus, PieChart, WalletCards } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F } from './theme';
 import { tap } from './ui/kit';
@@ -12,6 +12,12 @@ import { HomeScreen } from './screens/HomeScreen';
 import { InsightsScreen } from './screens/InsightsScreen';
 import { CardsScreen } from './screens/CardsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { PlanScreen } from './screens/PlanScreen';
+import { AllocationScreen } from './screens/AllocationScreen';
+import { EditAllocScreen } from './screens/EditAllocScreen';
+import { PlanMonthScreen } from './screens/PlanMonthScreen';
+import { CloseMonthScreen } from './screens/CloseMonthScreen';
+import { AddCardScreen } from './screens/AddCardScreen';
 import { AddEntryScreen } from './screens/AddEntryScreen';
 import { LendingScreen } from './screens/LendingScreen';
 import { ImportScreen } from './screens/ImportScreen';
@@ -22,9 +28,9 @@ const Stack = createNativeStackNavigator();
 
 const TABS: Record<string, { label: string; Icon: LucideIcon }> = {
   Home: { label: 'Home', Icon: House },
-  Insights: { label: 'Insights', Icon: ChartPie },
-  Cards: { label: 'Cards', Icon: CreditCard },
-  Profile: { label: 'Profile', Icon: UserRound },
+  Plan: { label: 'Allocations', Icon: PieChart },
+  Cards: { label: 'Wallet', Icon: WalletCards },
+  Insights: { label: 'Insights', Icon: ChartColumn },
 };
 
 // Docked bar: full width, flush with the bottom edge, hairline on top.
@@ -40,10 +46,11 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
           const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           if (!on && !e.defaultPrevented) { tap(); navigation.navigate(route.name); }
         }}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 60 }}>
-        <View style={{ position: 'absolute', top: 0, width: 22, height: 2.5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: on ? C.navy : 'transparent' }} />
-        <Icon size={22} color={on ? C.navy : C.ink3} strokeWidth={on ? 2 : 1.6} />
-        <Text style={{ fontFamily: on ? F.med : F.reg, fontSize: 11, marginTop: 4, color: on ? C.navy : C.ink3 }}>{label}</Text>
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 64 }}>
+        <View style={{ width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.mist : 'transparent' }}>
+          <Icon size={21} color={on ? C.ink : C.ink3} strokeWidth={on ? 2.4 : 2} />
+        </View>
+        <Text style={{ fontFamily: on ? F.bold : F.semi, fontSize: 11, marginTop: 3, color: on ? C.ink : C.ink3 }}>{label}</Text>
       </Pressable>
     );
   };
@@ -51,10 +58,10 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
     <View style={{ backgroundColor: C.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#DCE0EA', paddingBottom: insets.bottom, flexDirection: 'row', paddingHorizontal: 6 }}>
       {item(0)}
       {item(1)}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 60 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 64 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="New entry" onPress={() => { tap(); navigation.getParent()?.navigate('Add'); }}
-          style={({ pressed }) => ({ width: 48, height: 40, borderRadius: 14, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
-          <Plus size={22} color="#fff" strokeWidth={2} />
+          style={({ pressed }) => ({ width: 52, height: 44, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+          <Plus size={24} color="#fff" strokeWidth={2.6} />
         </Pressable>
       </View>
       {item(2)}
@@ -67,9 +74,9 @@ function Tabs() {
   return (
     <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }}>
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Insights" component={InsightsScreen} />
+      <Tab.Screen name="Plan" component={PlanScreen} />
       <Tab.Screen name="Cards" component={CardsScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Insights" component={InsightsScreen} />
     </Tab.Navigator>
   );
 }
@@ -85,6 +92,12 @@ export function AppNavigator() {
         <Stack.Screen name="Transactions" component={TransactionsScreen} />
         <Stack.Screen name="Lending" component={LendingScreen} />
         <Stack.Screen name="Import" component={ImportScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="Allocation" component={AllocationScreen} />
+        <Stack.Screen name="EditAlloc" component={EditAllocScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="PlanMonth" component={PlanMonthScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="CloseMonth" component={CloseMonthScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="AddCard" component={AddCardScreen} options={{ animation: 'slide_from_bottom' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

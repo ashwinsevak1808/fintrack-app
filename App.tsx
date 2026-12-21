@@ -3,8 +3,7 @@ import { AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import { Geist_300Light, Geist_400Regular, Geist_500Medium, Geist_600SemiBold } from '@expo-google-fonts/geist';
-import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
 import { StoreProvider, useStore } from './src/store';
 import { LockCtx } from './src/lock';
 import { LockScreen } from './src/screens/LockScreen';
@@ -38,7 +37,7 @@ function Gate() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Geist_300Light, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, InstrumentSerif_400Regular_Italic });
+  const [fontsLoaded] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />

@@ -3,11 +3,11 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import { CatId } from '../types';
 import { CATS } from '../data/seed';
-import { C, F } from '../theme';
+import { C, F, PALETTE } from '../theme';
 import { Range, byDateDesc, inRange, summary } from '../lib/calc';
 import { compact, fmtDay, fyLabel, fyStartYear, monthName, pct1 } from '../lib/format';
 import { useStore } from '../store';
-import { Avatar, BigMoney, Card, Divider, IconCircle, Pill, Screen, Section, Segmented, Serif, StripedBar, T, TitleBar, useRupees } from '../ui/kit';
+import { Avatar, BigMoney, Card, Divider, IconCircle, Pill, Screen, Bar, Section, Segmented, T, TitleBar, useRupees } from '../ui/kit';
 import { CAT_ICON } from '../ui/parts';
 
 type Span = 'month' | 'fy' | 'life';
@@ -57,8 +57,7 @@ export function InsightsScreen() {
       <Segmented items={[['month', 'Month'], ['fy', 'Fiscal year'], ['life', 'Lifetime']]} value={span} onChange={setSpan} />
 
       <View style={{ marginTop: 24 }}>
-        <T v="label">Where it</T>
-        <Serif size={44}>went.</Serif>
+        <T v="h1">Where it went</T>
         <T v="caption" style={{ marginTop: 4 }}>Spending in {label}</T>
       </View>
 
@@ -88,15 +87,41 @@ export function InsightsScreen() {
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
         <Card style={{ flex: 1 }} pad={14}>
           <T v="caption">Kept</T>
-          <Text style={{ fontFamily: F.light, fontSize: 26, color: kept >= 20 ? C.up : kept < 0 ? C.down : C.ink, marginTop: 4 }}>{s.hidden ? '••' : kept}%</Text>
+          <Text style={{ fontFamily: F.bold, fontSize: 26, color: kept >= 20 ? C.up : kept < 0 ? C.down : C.ink, marginTop: 4 }}>{s.hidden ? '••' : kept}%</Text>
           <Pill text={kept >= 20 ? 'On goal' : 'Below 20% goal'} tone={kept >= 20 ? 'up' : 'warn'} dir={kept >= 20 ? 'up' : 'down'} style={{ marginTop: 8 }} />
         </Card>
         <Card style={{ flex: 1 }} pad={14}>
           <T v="caption">Avg spend / month</T>
-          <Text style={{ fontFamily: F.light, fontSize: 26, color: C.ink, marginTop: 4, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{rs(Math.round(sum.tout / months))}</Text>
+          <Text style={{ fontFamily: F.bold, fontSize: 24, color: C.ink, marginTop: 4, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{rs(Math.round(sum.tout / months))}</Text>
           <T v="caption" style={{ marginTop: 10 }}>{months} {months === 1 ? 'month' : 'months'} of data</T>
         </Card>
       </View>
+
+      {Object.keys(sum.byAlloc).length > 0 && (
+        <>
+          <Section title="By allocation" />
+          <Card>
+            <View style={{ gap: 14 }}>
+              {Object.entries(sum.byAlloc).sort((a, b) => b[1] - a[1]).map(([id, v]) => {
+                const a = s.allocs.find((x) => x.id === id);
+                const col = a ? PALETTE[a.color] : null;
+                return (
+                  <View key={id}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: col?.solid ?? C.steel }} />
+                        <T v="title">{a?.name ?? 'Other'}</T>
+                      </View>
+                      <T v="num">{rs(v)}</T>
+                    </View>
+                    <Bar pct={(v / (sum.tout || 1)) * 100} color={col?.solid ?? C.steel} track={col?.soft ?? C.mist} height={10} />
+                  </View>
+                );
+              })}
+            </View>
+          </Card>
+        </>
+      )}
 
       <Section title="Money in" />
       <Card>
@@ -108,7 +133,7 @@ export function InsightsScreen() {
                 <T v="label" style={{ color: C.ink }}>{CATS[c as CatId].name}</T>
                 <T v="num">{rs(v)}</T>
               </View>
-              <StripedBar pct={(v / (sum.tin || 1)) * 100} tone={c === 'salary' ? 'navy' : 'up'} height={6} />
+              <Bar pct={(v / (sum.tin || 1)) * 100} color={c === 'salary' ? C.navy : C.up} height={8} />
             </View>
           ))}
           {sum.tin === 0 && <T v="label">No income recorded for {label}.</T>}
@@ -148,7 +173,7 @@ export function InsightsScreen() {
                 {i > 0 && <Divider inset={52} />}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
                   <View style={{ width: 40, alignItems: 'center' }}>
-                    <Text style={{ fontFamily: F.light, fontSize: 22, color: C.steel }}>{i + 1}</Text>
+                    <Text style={{ fontFamily: F.bold, fontSize: 20, color: C.steel }}>{i + 1}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <T v="title" numberOfLines={1}>{t.title}</T>
