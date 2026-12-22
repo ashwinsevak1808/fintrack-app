@@ -162,7 +162,7 @@ export function SelectSheet({ visible, onClose, title, options, value, onSelect 
       {options.length > 7 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 2, borderBottomColor: q ? C.navy : C.line, marginBottom: 8 }}>
           <Search size={17} color={C.ink3} strokeWidth={2.4} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor="#B8BDCC" style={[inputStyle, { flex: 1, height: 42, fontSize: 15 }]} />
+          <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor="#B8BDCC" underlineColorAndroid="transparent" style={[inputStyle, { flex: 1, height: 42, fontSize: 15 }]} />
         </View>
       )}
       {list.map((o, i) => {

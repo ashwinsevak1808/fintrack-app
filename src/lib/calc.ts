@@ -118,20 +118,31 @@ export function txDelta(t: Tx, accId: string): number {
   return (t.account === accId ? -t.amount : 0) + (t.toAccount === accId ? t.amount : 0);
 }
 
+// When an entry touches a bank balance. A card spend only does once its bill is paid, on that day.
+export const bankDate = (t: Tx): string | undefined => (t.card ? t.paid : t.date);
+// Card spends not yet paid off.
+export const unpaidCardTx = (tx: Tx[], cardId?: string) => tx.filter((t) => t.card && !t.paid && t.dir === 'out' && (!cardId || t.card === cardId));
+// What you owe on a card: unpaid spends recorded here, or, with none recorded, what the bank last reported.
+export function cardOwed(c: BankCard, tx: Tx[]) {
+  const linked = tx.some((t) => t.card === c.id);
+  return linked ? unpaidCardTx(tx, c.id).reduce((x, t) => x + t.amount, 0) : cardDue(c);
+}
+
 export interface AccountMonth { acc: BankAccount; opening: number; closing: number; tin: number; tout: number }
 
 export function accountMonth(b: Book, acc: BankAccount, month: string): AccountMonth {
   // Walk from the month the account was added, so set openings and every entry are counted once.
   let bal = 0;
   let res: AccountMonth = { acc, opening: 0, closing: 0, tin: 0, tout: 0 };
-  const first = [acc.since, ...b.tx.filter((t) => t.account === acc.id || t.toAccount === acc.id).map((t) => monthKey(t.date))].sort()[0];
+  const first = [acc.since, ...b.tx.filter((t) => (t.account === acc.id || t.toAccount === acc.id) && bankDate(t)).map((t) => monthKey(bankDate(t)!))].sort()[0];
   for (let m = first; m <= month; m = addMonths(m, 1)) {
     let opening = m === acc.since ? acc.opening : bal;
     const set = b.openings[m]?.[acc.id];
     if (set !== undefined) opening = set;
     let tin = 0, tout = 0;
     for (const t of b.tx) {
-      if (monthKey(t.date) !== m) continue;
+      const when = bankDate(t);
+      if (!when || monthKey(when) !== m) continue;
       const d = txDelta(t, acc.id);
       if (d > 0) tin += d; else tout -= d;
     }
@@ -168,7 +179,7 @@ export function netWorth(b: Book, month: string) {
   const banks = bankTotal(b, month);
   const inv = investTotals(b.investments).current;
   const { owedToMe, iOwe } = lendingTotals(b.loans);
-  const cards = (b.cards ?? []).reduce((x, c) => x + cardDue(c), 0);
+  const cards = (b.cards ?? []).reduce((x, c) => x + cardOwed(c, b.tx), 0);
   return { banks, inv, owedToMe, iOwe, cards, total: banks + inv + owedToMe - iOwe - cards };
 }
 
@@ -195,9 +206,10 @@ export function dailyBalance(b: Book, month: string) {
   const start = b.accounts.filter((a) => !a.archived).reduce((x, a) => x + accountMonth(b, a, month).opening, 0);
   const perDay = new Array(n).fill(0);
   for (const t of b.tx) {
-    if (monthKey(t.date) !== month) continue;
-    if (t.dir === 'in') perDay[dayOf(t.date) - 1] += t.amount;
-    else if (t.dir === 'out') perDay[dayOf(t.date) - 1] -= t.amount;
+    const when = bankDate(t);
+    if (!when || monthKey(when) !== month) continue;
+    if (t.dir === 'in') perDay[dayOf(when) - 1] += t.amount;
+    else if (t.dir === 'out') perDay[dayOf(when) - 1] -= t.amount;
   }
   let run = start;
   return perDay.map((v) => (run += v));

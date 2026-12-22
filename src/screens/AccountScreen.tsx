@@ -17,7 +17,7 @@ export const BANK_NAMES = ['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak
   'IndusInd Bank', 'Canara Bank', 'Union Bank of India', 'Paytm Payments Bank', 'Airtel Payments Bank', 'Cash in hand'];
 const OTHER = '__other';
 
-export function AccountSheet({ visible, onClose, account, onDeleted }: { visible: boolean; onClose: () => void; account?: BankAccount; onDeleted?: () => void }) {
+export function AccountSheet({ visible, onClose, account, onDeleted, draft, onSaved }: { visible: boolean; onClose: () => void; account?: BankAccount; onDeleted?: () => void; draft?: { name?: string; last4?: string }; onSaved?: (a: BankAccount) => void }) {
   const s = useStore();
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('Savings');
@@ -29,14 +29,16 @@ export function AccountSheet({ visible, onClose, account, onDeleted }: { visible
   const [custom, setCustom] = useState(false);
   useEffect(() => {
     if (!visible) return;
-    setName(account?.name ?? ''); setType(account?.type ?? 'Savings'); setLast4(account?.last4 ?? ''); setRole(account?.role ?? '');
-    setOpening(account ? String(account.opening) : ''); setArchive(null); setCustom(!!account && !BANK_NAMES.includes(account.name));
+    const nm = account?.name ?? draft?.name ?? '';
+    setName(nm); setType(account?.type ?? 'Savings'); setLast4(account?.last4 ?? draft?.last4 ?? ''); setRole(account?.role ?? '');
+    setOpening(account ? String(account.opening) : ''); setArchive(null); setCustom(!!nm && !BANK_NAMES.includes(nm));
   }, [visible]);
   const entries = account ? s.tx.filter((t) => t.account === account.id || t.toAccount === account.id).length : 0;
   const since = account?.since ?? s.month;
   const save = () => {
-    s.saveAccount({ id: account?.id ?? uid(), name: name.trim(), type, last4, role: role.trim() || type, opening: Number(opening || 0), since });
-    thud(); onClose();
+    const a = { id: account?.id ?? uid(), name: name.trim(), type, last4, role: role.trim() || type, opening: Number(opening || 0), since };
+    s.saveAccount(a);
+    thud(); onClose(); onSaved?.(a);
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={account ? 'Edit account' : 'Add bank account'} sub={account ? undefined : `Starts in ${monthLabel(since)}`}

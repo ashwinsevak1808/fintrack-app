@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { Modal, Pressable, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart } from 'lucide-react-native';
+import { ArrowLeft, Bell, EyeOff, Phone, Mail, Briefcase, CalendarDays, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
 import { ageFrom, fmtDay, initials, uid } from '../lib/format';
@@ -9,7 +10,9 @@ import { LockScreen } from './LockScreen';
 import { PIN_KEY, biometricCheck, biometricReady, secureGet, vaultKey } from '../lib/secure';
 import { useLock } from '../lock';
 import { useStore } from '../store';
-import { Button, Card, Chip, Divider, Field, IconCircle, Row, Screen, Section, Sheet, T, Header, Toggle } from '../ui/kit';
+import { Amt, Button, Card, Chip, Divider, Field, IconCircle, Row, Section, Sheet, Spring, T, Toggle, tap, useRupees } from '../ui/kit';
+import { SliverScreen } from '../ui/ds';
+import { netWorth } from '../lib/calc';
 
 const KINDS = ['Govt', 'Bank', 'Investments', 'Other'];
 
@@ -31,6 +34,9 @@ export function ProfileScreen({ navigation }: any) {
   const [typed, setTyped] = useState('');
 
   useEffect(() => { biometricReady().then(setBioOk); }, []);
+  useFocusEffect(useCallback(() => { setStatusBarStyle('light'); return () => setStatusBarStyle('dark'); }, []));
+  const rs = useRupees();
+  const nw = netWorth(s, s.month);
   const age = ageFrom(s.profile.dob);
 
   const openItem = async (v: VaultItem) => {
@@ -49,35 +55,50 @@ export function ProfileScreen({ navigation }: any) {
   };
 
   return (
-    <Screen>
-      <Header title="Profile" onBack={() => navigation.goBack()} />
-      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 14, padding: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' }}>
-            <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>{initials(s.profile.name)}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff', letterSpacing: -0.3 }} numberOfLines={1}>{s.profile.name || 'Your name'}</Text>
-            <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: 2 }} numberOfLines={1}>
-              {[age !== null ? `${age} yrs` : '', s.profile.occupation, s.profile.city].filter(Boolean).join(' · ') || 'Add your details'}
-            </Text>
-          </View>
-          <Pressable accessibilityLabel="Edit profile" onPress={() => navigation.navigate('EditProfile')}
-            style={({ pressed }) => ({ height: 32, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.8 : 1 })}>
-            <Pencil size={13} color={C.navy} strokeWidth={2.4} />
-            <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>Edit</Text>
-          </Pressable>
-        </View>
-        <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingVertical: 10 }}>
-          {[['Entries', String(s.tx.length)], ['Months', String(s.months.length)], ['Since', s.months[0] ? fmtDay(s.months[0] + '-01').split(' ')[1] + ' ' + s.months[0].slice(0, 4) : '—']].map(([l, v], i) => (
-            <View key={l} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
-              <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{l}</Text>
-              <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 2 }}>{v}</Text>
+    <SliverScreen
+      left={<Spring onPress={() => { tap(); navigation.goBack(); }} accessibilityRole="button" accessibilityLabel="Back" scaleTo={0.9}
+        style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+        <ArrowLeft size={19} color="#fff" strokeWidth={2.4} />
+      </Spring>}
+      expanded={<Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>Profile</Text>}
+      collapsed={<Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 17, color: '#fff' }}>{s.profile.name || 'Profile'}</Text>}
+      right={<Pressable accessibilityLabel="Edit profile" onPress={() => navigation.navigate('EditProfile')}
+        style={({ pressed }) => ({ height: 34, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.85 : 1 })}>
+        <Pencil size={13} color={C.navy} strokeWidth={2.4} />
+        <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>Edit</Text>
+      </Pressable>}
+      hero={
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 }}>
+            <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 21, color: '#fff' }}>{s.profile.name ? initials(s.profile.name) : 'Me'}</Text>
             </View>
-          ))}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 22, color: '#fff', letterSpacing: -0.4 }} numberOfLines={1}>{s.profile.name || 'Your name'}</Text>
+              <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.68)', marginTop: 2 }} numberOfLines={1}>
+                {[age !== null ? `${age} yrs` : '', s.profile.occupation, s.profile.city].filter(Boolean).join(' · ') || 'Add your details'}
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingVertical: 11 }}>
+            {([['Net worth', rs(nw.total)], ['Entries', String(s.tx.length)], ['Since', s.months[0] ? fmtDay(s.months[0] + '-01').split(' ')[1] + ' ' + s.months[0].slice(0, 4) : '—']] as [string, string][]).map(([l, v], i) => (
+              <View key={l} style={{ flex: i === 0 ? 1.4 : 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{l}</Text>
+                <Amt style={{ fontFamily: F.bold, fontSize: 15, color: '#fff', marginTop: 2 }}>{v}</Amt>
+              </View>
+            ))}
+          </View>
         </View>
-      </LinearGradient>
-
+      }>
+    <View style={{ paddingHorizontal: 20 }}>
+      {(s.profile.phone || s.profile.email || s.profile.employer || s.profile.dob) ? (
+        <Card pad={0} style={{ paddingHorizontal: 16, marginTop: 4 }}>
+          {([[Phone, 'Phone', s.profile.phone], [Mail, 'Email', s.profile.email], [Briefcase, 'Works at', s.profile.employer], [CalendarDays, 'Born', s.profile.dob ? `${fmtDay(s.profile.dob)} ${s.profile.dob.slice(0, 4)}` : '']] as [any, string, string][])
+            .filter(([, , v]) => v).map(([I, l, v], i) => (
+              <View key={l}>{i > 0 && <Divider inset={48} />}<Row left={<IconCircle Icon={I} size={36} square />} title={v} sub={l} /></View>
+            ))}
+        </Card>
+      ) : null}
       <Section title="Money" />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
         <Row left={<IconCircle Icon={TrendingUp} size={36} square />} title="Investments" sub="Funds, stocks, FDs, PPF, EPF" chevron onPress={() => navigation.navigate('Investments')} />
@@ -175,6 +196,7 @@ export function ProfileScreen({ navigation }: any) {
       <Modal visible={changing} animationType="slide" onRequestClose={() => setChanging(false)}>
         <LockScreen change onUnlock={() => setChanging(false)} onCancel={() => setChanging(false)} />
       </Modal>
-    </Screen>
+    </View>
+    </SliverScreen>
   );
 }

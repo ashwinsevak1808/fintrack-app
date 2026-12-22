@@ -7,21 +7,26 @@ import { ClipboardPaste, FileSpreadsheet, FileText, MessageSquareText, ShieldChe
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { Button, Card, Chip, Field, Header, IconCircle, Pill, Screen, Sheet, T } from '../ui/kit';
+import { DateSheet } from '../ui/ds';
 import { useStore } from '../store';
 import { askSmsPermission, canReadPdf, canReadSms, isAndroidApp, pdfLines, readSms } from '../lib/finReader';
 import { parseAll, parsePasted } from '../lib/sms';
 import { parseCsv, parseStatement } from '../lib/statement';
 import { Candidate, fromRows, fromSms } from '../lib/importer';
-import { fyStartYear, todayISO } from '../lib/format';
+import { addDays, fmtDay, fyStartYear, monthKey, todayISO } from '../lib/format';
 
-type Span = '30' | '90' | '180' | 'fy';
-const SPANS: [Span, string][] = [['30', 'Last 30 days'], ['90', '3 months'], ['180', '6 months'], ['fy', 'This FY']];
-const sinceOf = (s: Span) => (s === 'fy' ? new Date(fyStartYear(todayISO()), 3, 1).getTime() : Date.now() - Number(s) * 864e5);
+type Span = 'month' | '30' | '90' | '180' | 'fy' | 'from';
+const SPANS: [Span, string][] = [['month', 'This month'], ['30', 'Last 30 days'], ['90', '3 months'], ['180', '6 months'], ['fy', 'This FY']];
+const startOf = (iso: string) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).getTime();
+const sinceOf = (s: Span, from: string) =>
+  s === 'month' ? startOf(monthKey(todayISO()) + '-01') : s === 'fy' ? new Date(fyStartYear(todayISO()), 3, 1).getTime() : s === 'from' ? startOf(from) : Date.now() - Number(s) * 864e5;
 const titleCase = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Hdfc|Icici|Sbi|Idfc|Au|Rbl|Hsbc|Dbs)\b/g, (m) => m.toUpperCase());
 
 export function ImportScreen({ navigation }: any) {
   const s = useStore();
-  const [span, setSpan] = useState<Span>('90');
+  const [span, setSpan] = useState<Span>('month');
+  const [from, setFrom] = useState(addDays(todayISO(), -14));
+  const [pickFrom, setPickFrom] = useState(false);
   const [busy, setBusy] = useState<'sms' | 'file' | null>(null);
   const [msg, setMsg] = useState<{ text: string; settings?: boolean } | null>(null);
   const seen = new Set(s.seen ?? []);
@@ -53,7 +58,7 @@ export function ImportScreen({ navigation }: any) {
     }
     setBusy('sms');
     try {
-      const raw = await readSms(sinceOf(span));
+      const raw = await readSms(sinceOf(span, from));
       const { items, cards } = fromSms(parseAll(raw));
       const fresh = items.filter((c) => !seen.has(c.key));
       if (!fresh.length && !cards.length) {
@@ -125,7 +130,10 @@ export function ImportScreen({ navigation }: any) {
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
               {SPANS.map(([k, l]) => <Chip key={k} label={l} on={span === k} onPress={() => setSpan(k)} />)}
+              <Chip label={span === 'from' ? `From ${fmtDay(from)} ${from.slice(0, 4)}` : 'From a date…'} on={span === 'from'} onPress={() => setPickFrom(true)} />
             </View>
+            <DateSheet visible={pickFrom} onClose={() => setPickFrom(false)} title="Read SMS from" value={from} minYear={new Date().getFullYear() - 3}
+              onSave={(d) => { setFrom(d); setSpan('from'); }} />
             {canReadSms
               ? <Button title={busy === 'sms' ? 'Reading…' : 'Read bank SMS'} disabled={!!busy} onPress={goSms} />
               : <T v="caption" style={{ marginBottom: 10 }}>{isAndroidApp

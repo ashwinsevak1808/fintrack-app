@@ -86,7 +86,7 @@ export function MarketsScreen({ navigation }: any) {
       <Header title="Markets" sub="NSE, BSE and mutual funds" onBack={() => navigation.goBack()} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.surface, marginTop: 4 }}>
         <Search size={18} color={C.ink3} strokeWidth={2.3} />
-        <TextInput value={q} onChangeText={setQ} placeholder={tab === 'stocks' ? 'Search a stock, e.g. Tata Motors' : 'Search a fund, e.g. Parag Parikh'} placeholderTextColor="#A6ADBF"
+        <TextInput underlineColorAndroid="transparent" value={q} onChangeText={setQ} placeholder={tab === 'stocks' ? 'Search a stock, e.g. Tata Motors' : 'Search a fund, e.g. Parag Parikh'} placeholderTextColor="#A6ADBF"
           style={{ flex: 1, fontFamily: F.semi, fontSize: 15, color: C.ink, paddingVertical: 0 }} autoCorrect={false} accessibilityLabel="Search markets" />
         {busy ? <ActivityIndicator size="small" color={C.navy} /> : q ? <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityLabel="Clear search"><X size={17} color={C.ink3} /></Pressable> : null}
       </View>

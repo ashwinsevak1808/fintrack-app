@@ -1,12 +1,23 @@
 import { BankAccount, BankCard, CatId, Tx } from '../types';
 import type { ParsedSms } from './sms';
 import type { StatementRow } from './statement';
+import { hmOf } from './format';
+const isoDay = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// A saved card that matches what an alert names: same last digits, or, without digits, the only credit card of that bank.
+export function matchCard(cards: BankCard[], bank?: string, last4?: string): BankCard | undefined {
+  const word = (bank ?? '').split(' ')[0].toLowerCase();
+  if (last4) { const hit = cards.find((c) => c.last4 && (c.last4.endsWith(last4) || last4.endsWith(c.last4))); if (hit) return hit; }
+  const same = cards.filter((c) => c.kind === 'Credit' && c.bank.split(' ')[0].toLowerCase() === word);
+  return same.length === 1 ? same[0] : undefined;
+}
 
 // One row on the review screen, whatever it came from.
 export interface Candidate {
   key: string;             // stable id: same SMS / row → same key, so it is never imported twice
   source: 'sms' | 'pdf' | 'csv';
   date: string;
+  time?: string;            // HH:MM the SMS arrived
   amount: number;
   dir: 'in' | 'out';
   title: string;
@@ -31,7 +42,7 @@ export function fromSms(list: ParsedSms[]): { items: Candidate[]; cards: CardUpd
     // A card bill paid, seen from the card's side, is not money in.
     if (p.kind === 'billpay' && p.via === 'card') continue;
     items.push({
-      key: `sms_${p.smsId}`, source: 'sms', date: p.date, amount: p.amount, dir: p.dir, title: p.title, cat: p.cat === 'transfer' ? 'other' : p.cat,
+      key: `sms_${p.smsId}`, source: 'sms', date: p.date, time: p.date === isoDay(p.time) && !p.smsId.startsWith('p') ? hmOf(p.time) : undefined, amount: p.amount, dir: p.dir, title: p.title, cat: p.cat === 'transfer' ? 'other' : p.cat,
       note: p.body.length > 220 ? p.body.slice(0, 217) + '…' : p.body, bank: p.bank, via: p.via, last4: p.last4, billpay: p.kind === 'billpay', balance: p.balance,
     });
   }
@@ -57,7 +68,8 @@ export function guessAccount(c: Candidate, accounts: BankAccount[]): string | un
   }
   const word = (c.bank ?? '').split(' ')[0].toLowerCase();
   if (word) { const hit = live.find((a) => a.name.toLowerCase().includes(word)); if (hit) return hit.id; }
-  return live[0]?.id;
+  // A bank you have not added is never filed under another bank: you pick or add it. Card bills fall back to your main account.
+  return c.via === 'card' || !c.bank ? live[0]?.id : undefined;
 }
 
 // Probably already typed in by hand: same amount and direction within two days.

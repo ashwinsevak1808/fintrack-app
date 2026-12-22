@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated, Easing, Modal, PanResponder, Platform, Pressable, StyleProp, StyleSheet,
+  Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
   Switch, Text, TextInput, TextProps, TextStyle, View, ViewStyle, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { inr } from '../lib/format';
 import { useStore } from '../store';
 import { Glow } from './brand';
 import { FormScroll, KeyboardLift, announceFocus } from './keyboard';
+import { Backdrop } from './blur';
 
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 export const thud = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
@@ -374,7 +375,7 @@ export function Field({ label, value, onChangeText, placeholder, secure, numeric
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
         {prefix ? <Text style={{ fontFamily: F.semi, fontSize: 16, color: active ? C.ink : C.ink3, marginRight: 3 }}>{prefix}</Text> : null}
         <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#B8BDCC" secureTextEntry={secure} maxLength={maxLength}
-          autoFocus={autoFocus} onFocus={() => { setFocus(true); announceFocus(); }} onBlur={() => setFocus(false)}
+          autoFocus={autoFocus} onFocus={() => { setFocus(true); announceFocus(); }} onBlur={() => setFocus(false)} underlineColorAndroid="transparent" selectionColor={C.navy}
           keyboardType={keyboard ?? (numeric ? 'number-pad' : 'default')} autoCapitalize={caps ?? (numeric || secure || keyboard === 'email-address' ? 'none' : 'words')}
           multiline={multiline} editable={!disabled} textAlignVertical={multiline ? 'top' : 'center'}
           style={[inputStyle, { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 6, color: disabled ? C.ink3 : C.ink }, multiline && { minHeight: 72, lineHeight: 22 }]} />
@@ -409,6 +410,26 @@ export function Sheet({ visible, onClose, children, title, sub, footer }: { visi
           {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View> : null}
         </SafeAreaView>
       </KeyboardLift>
+    </Modal>
+  );
+}
+
+// A centred popup over a blurred screen, for reading one thing (an entry's details) and acting on it.
+export function Dialog({ visible, onClose, children, footer }: { visible: boolean; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+  const { height, width } = useWindowDimensions();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (visible) { v.setValue(0); Animated.spring(v, { toValue: 1, useNativeDriver: true, damping: 18, stiffness: 220, mass: 0.8 }).start(); } }, [visible]);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <Backdrop />
+      <Pressable accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
+      <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18 }}>
+        <Animated.View style={{ width: Math.min(width - 36, 440), maxHeight: height * 0.82, backgroundColor: C.surface, borderRadius: R.sheet, overflow: 'hidden',
+          opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+          <ScrollView bounces={false} style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20 }} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+          {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View> : null}
+        </Animated.View>
+      </View>
     </Modal>
   );
 }

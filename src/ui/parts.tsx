@@ -8,7 +8,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Allocation, BankCard, CardTheme, CatId, Tx } from '../types';
 import { CATS } from '../data/seed';
 import { C, F, PALETTE, shadow } from '../theme';
-import { compact, fmtDay, fyLabel, monthKey, monthLabel, monthShort, monthShortYear, todayISO } from '../lib/format';
+import { compact, fmtDay, fmtTime, fyLabel, monthKey, monthLabel, monthShort, monthShortYear, todayISO } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { AllocRow } from '../lib/calc';
 import { useStore } from '../store';
@@ -32,8 +32,11 @@ export function AllocIcon({ a, size = 40 }: { a: Allocation; size?: number }) {
   return <IconCircle Icon={iconOf(a.icon)} size={size} bg={C.mist} color={C.navy} square />;
 }
 
-export function TxRow({ t, onPress, onLongPress, selected }: { t: Tx; onPress?: () => void; onLongPress?: () => void; selected?: boolean }) {
+export function TxRow({ t, onPress, onLongPress, selected, noDate }: { t: Tx; onPress?: () => void; onLongPress?: () => void; selected?: boolean; noDate?: boolean }) {
   const rs = useRupees();
+  const { cards } = useStore();
+  const card = t.card ? cards.find((c) => c.id === t.card) : undefined;
+  const owed = !!card && card.kind === 'Credit' && !t.paid && t.dir === 'out';
   const find = useAlloc();
   const a = find(t.alloc);
   const isIn = t.dir === 'in';
@@ -54,12 +57,15 @@ export function TxRow({ t, onPress, onLongPress, selected }: { t: Tx; onPress?: 
         <T v="title" numberOfLines={1}>{t.title}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
           {a && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: p!.solid }} />}
-          <T v="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{fmtDay(t.date)} · {a?.name ?? t.note ?? CATS[t.cat].name}</T>
+          <T v="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{[noDate ? '' : fmtDay(t.date), t.time ? fmtTime(t.time) : '', card ? `${card.bank.split(' ')[0]} ••${card.last4}` : '', a?.name ?? CATS[t.cat].name].filter(Boolean).join(' · ')}</T>
         </View>
       </View>
-      <Amt style={{ fontFamily: F.bold, fontSize: 15, color: isIn ? C.up : C.ink }}>
-        {isIn ? '+' : t.dir === 'transfer' ? '' : '−'}{rs(t.amount)}
-      </Amt>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Amt style={{ fontFamily: F.bold, fontSize: 15, color: isIn ? C.up : C.ink }}>
+          {isIn ? '+' : t.dir === 'transfer' ? '' : '−'}{rs(t.amount)}
+        </Amt>
+        {card && card.kind === 'Credit' && t.dir === 'out' ? <Text style={{ fontFamily: F.bold, fontSize: 10.5, color: owed ? C.warn : C.up, marginTop: 2 }}>{owed ? 'Unpaid' : 'Paid'}</Text> : null}
+      </View>
     </Pressable>
   );
 }

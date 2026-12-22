@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, CreditCard, Keyboard, Layers, List, Pencil, Plus, QrCode, ScanLine, ShieldCheck, Tag, Trash2, User } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, CreditCard, Keyboard, Layers, List, Pencil, Plus, QrCode, Receipt, ScanLine, ShieldCheck, Tag, Trash2, User } from 'lucide-react-native';
 import { BankCard, IdKind, PayId } from '../types';
 import { ID_KINDS } from '../data/seed';
 import { C, F, float, shadow } from '../theme';
-import { accountMonth, cardDue } from '../lib/calc';
+import { accountMonth, cardDue, cardOwed, unpaidCardTx } from '../lib/calc';
 import { compact, fmtDay, monthLabel, uid } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Card, Chip, Divider, Empty, Field, IconBtn, IconCircle, Label, Screen, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
@@ -23,7 +23,7 @@ const SWIPE = 90;     // drag distance that sends the front card to the back
 
 // A real deck: the front card sits on top, the next two peek out underneath, smaller.
 // Swipe the front card sideways (or tap the arrows or dots) to send it to the back.
-function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: BankCard) => void; onRemove: (c: BankCard) => void }) {
+function Wallet({ cards, onEdit, onRemove, onOpen }: { cards: BankCard[]; onEdit: (c: BankCard) => void; onRemove: (c: BankCard) => void; onOpen: (c: BankCard) => void }) {
   const s = useStore();
   const rs = useRupees();
   const n = cards.length;
@@ -93,15 +93,16 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
         <IconBtn Icon={ChevronRight} label="Next card" size={36} onPress={() => go(1)} />
       </View>
 
-      {c.kind === 'Credit' && (c.limit || c.available !== undefined || c.outstanding) ? (() => {
-        const due = cardDue(c);
+      {c.kind === 'Credit' && (c.limit || c.available !== undefined || c.outstanding || s.tx.some((t) => t.card === c.id)) ? (() => {
+        const linked = s.tx.some((t) => t.card === c.id);
+        const due = cardOwed(c, s.tx);
         const lim = c.limit ?? (c.available !== undefined ? c.available + due : 0);
         const used = lim ? Math.min(1, due / lim) : 0;
         return (
           <Card style={{ marginTop: 16 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
               <View>
-                <T v="caption">Due on this card</T>
+                <T v="caption">{linked ? 'Spent on it, not paid yet' : 'Due on this card'}</T>
                 <Text style={{ fontFamily: F.bold, fontSize: 24, color: due ? C.ink : C.up, letterSpacing: -0.6, marginTop: 2 }}>{rs(due)}</Text>
               </View>
               {c.dueDate ? <View style={{ alignItems: 'flex-end' }}><T v="caption">Pay by</T><Text style={{ fontFamily: F.bold, fontSize: 14, color: c.dueDate < new Date().toISOString().slice(0, 10) && due ? C.down : C.ink }}>{fmtDay(c.dueDate)}</Text></View> : null}
@@ -117,11 +118,28 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
                 </View>
               </>
             )}
+            {linked && c.outstanding !== undefined ? <T v="caption" style={{ marginTop: 6 }}>Bank's last statement: {rs(cardDue(c))}</T> : null}
             {c.minDue ? <T v="caption" style={{ marginTop: 6 }}>Minimum due {rs(c.minDue)}</T> : null}
             {c.synced ? <T v="caption" style={{ marginTop: 6 }}>From bank SMS, {fmtDay(c.synced.slice(0, 10))}</T> : null}
           </Card>
         );
       })() : null}
+
+      {(() => {
+        const mine = s.tx.filter((t) => t.card === c.id);
+        const unpaid = unpaidCardTx(s.tx, c.id);
+        return (
+          <Pressable onPress={() => { tap(); onOpen(c); }} accessibilityRole="button" accessibilityLabel="Card transactions"
+            style={({ pressed }) => ({ marginTop: 16, backgroundColor: C.surface, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
+            <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}><Receipt size={18} color="#fff" strokeWidth={2.3} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>Card transactions</Text>
+              <T v="caption" numberOfLines={1}>{mine.length ? `${mine.length} entries${c.kind === 'Credit' ? ` · ${unpaid.length ? `${rs(cardOwed(c, s.tx))} not paid yet` : 'all paid'}` : ''}` : 'None linked yet. Import card SMS or move spends here'}</T>
+            </View>
+            <ChevronRight size={18} color={C.ink3} />
+          </Pressable>
+        );
+      })()}
 
       <Card pad={0} style={{ paddingHorizontal: 16, marginTop: 16 }}>
         <DetailRow Icon={CreditCard} label="Card number" value={c.last4 ? `•••• •••• •••• ${c.last4}` : 'Not added'} muted={!c.last4} />
@@ -208,7 +226,7 @@ export function WalletScreen({ navigation, route }: any) {
               </View>
             </Card>
           ) : view === 'stack' ? (
-            <Wallet cards={s.cards} onEdit={edit} onRemove={removeCard} />
+            <Wallet cards={s.cards} onEdit={edit} onRemove={removeCard} onOpen={(c) => navigation.navigate('CardActivity', { id: c.id })} />
           ) : (
             <Card pad={0} style={{ overflow: 'hidden' }}>
               {s.cards.map((c, i) => (

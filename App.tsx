@@ -10,6 +10,7 @@ import { LockScreen } from './src/screens/LockScreen';
 import { AppNavigator } from './src/navigation';
 import { C } from './src/theme';
 import { Splash } from './src/ui/Splash';
+import { BlurRoot } from './src/ui/blur';
 
 const RELOCK_AFTER_MS = 60_000;
 
@@ -46,7 +47,9 @@ export default function App() {
       <StatusBar style={splash ? 'light' : 'dark'} />
       {fontsReady ? (
         <StoreProvider>
-          <Gate />
+          <BlurRoot>
+            <Gate />
+          </BlurRoot>
         </StoreProvider>
       ) : <View style={{ flex: 1, backgroundColor: C.bg }} />}
       {splash && <Splash ready={fontsReady} onDone={() => setSplash(false)} />}

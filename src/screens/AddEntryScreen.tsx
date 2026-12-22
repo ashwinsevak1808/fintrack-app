@@ -69,7 +69,9 @@ export function AddEntryScreen({ navigation, route }: any) {
   const save = () => {
     if (!ready) return;
     const p = person.trim() || undefined;
-    const base = { id: editing?.id ?? uid(), date, amount: value, account, note: note.trim() || undefined };
+    const now = new Date();
+    const keep = editing ? { time: editing.time, card: editing.card, paid: editing.paid } : date === todayISO() ? { time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` } : {};
+    const base = { id: editing?.id ?? uid(), date, amount: value, account, note: note.trim() || undefined, ...keep };
     const before = isOut && alloc ? allocRow(s, s.allocs.find((a) => a.id === alloc)!, monthKey(date)) : null;
     let t;
     if (type === 'transfer') {
@@ -129,7 +131,7 @@ export function AddEntryScreen({ navigation, route }: any) {
             <Label style={{ marginBottom: 2, color: focus ? C.navy : C.ink3 }}>Amount</Label>
             <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: focus ? C.navy : C.line, paddingBottom: 4 }}>
               <Text style={{ fontFamily: F.bold, fontSize: 38, color: value ? C.ink : C.ink3, letterSpacing: -1, marginRight: 4 }}>₹</Text>
-              <TextInput value={shown} onChangeText={onAmount} placeholder="0" placeholderTextColor="#C2C8D6" keyboardType="decimal-pad" autoFocus={!editing}
+              <TextInput underlineColorAndroid="transparent" value={shown} onChangeText={onAmount} placeholder="0" placeholderTextColor="#C2C8D6" keyboardType="decimal-pad" autoFocus={!editing}
                 onFocus={() => { setFocus(true); announceFocus(); }} onBlur={() => setFocus(false)} accessibilityLabel="Amount" returnKeyType="done"
                 style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 38, color: C.ink, letterSpacing: -1, paddingVertical: 2, fontVariant: ['tabular-nums'] }]} />
             </View>

@@ -21,6 +21,7 @@ import { EditProfileScreen } from './screens/EditProfileScreen';
 import { NotificationsScreen } from './screens/NotificationsScreen';
 import { InvestmentsScreen } from './screens/InvestmentsScreen';
 import { MarketsScreen, QuoteScreen } from './screens/MarketsScreen';
+import { CardActivityScreen } from './screens/CardActivityScreen';
 import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { AllocationScreen } from './screens/AllocationScreen';
@@ -152,6 +153,7 @@ export function AppNavigator() {
         <Stack.Screen name="Markets" component={MarketsScreen} />
         <Stack.Screen name="Quote" component={QuoteScreen} />
         <Stack.Screen name="Report" component={ReportScreen} />
+        <Stack.Screen name="CardActivity" component={CardActivityScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Allocation" component={AllocationScreen} />
         <Stack.Screen name="EditAlloc" component={EditAllocScreen} options={sheet} />

@@ -27,16 +27,24 @@ const SHORTCUTS: { label: string; keys: string; Icon: LucideIcon; go: [string, o
   { label: 'Vault', keys: 'vault password epfo login', Icon: KeyRound, go: ['Profile'] },
 ];
 
-function Group({ title, count, children, delay }: { title: string; count: number; children: React.ReactNode; delay: number }) {
+type Scope = 'all' | 'tx' | 'people' | 'money' | 'allocs' | 'go';
+const SCOPES: [Scope, string][] = [['all', 'All'], ['tx', 'Entries'], ['people', 'People'], ['money', 'Banks & cards'], ['allocs', 'Allocations'], ['go', 'Go to']];
+
+// One group of results: a title with its count, then the rows in a card.
+function Group({ title, count, children, delay, more, onMore }: { title: string; count: number; children: React.ReactNode; delay: number; more?: string; onMore?: () => void }) {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 320, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 280, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
   return (
-    <Animated.View style={{ marginTop: 22, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-        <Text style={{ fontFamily: F.bold, fontSize: 11.5, letterSpacing: 0.8, color: C.ink3, textTransform: 'uppercase' }}>{title}</Text>
-        <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: C.navy }}>{count}</Text>
+    <Animated.View style={{ marginTop: 18, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, paddingHorizontal: 2 }}>
+        <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>{title}</Text>
+        <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 11, color: C.navy }}>{count}</Text>
+        </View>
+        <View style={{ flex: 1 }} />
+        {more ? <Pressable hitSlop={8} onPress={onMore}><Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>{more}</Text></Pressable> : null}
       </View>
-      {children}
+      <View style={{ backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 2 }}>{children}</View>
     </Animated.View>
   );
 }
@@ -45,6 +53,8 @@ export function SearchScreen({ navigation }: any) {
   const s = useStore();
   const rs = useRupees();
   const [q, setQ] = useState('');
+  const [scope, setScope] = useState<Scope>('all');
+  const shows = (k: Scope) => scope === 'all' || scope === k;
   const input = useRef<TextInputInstance>(null);
   const enter = useRef(new Animated.Value(0)).current;
 
@@ -76,7 +86,9 @@ export function SearchScreen({ navigation }: any) {
     };
   }, [query, s.tx, s.allocs, s.accounts, s.cards, s.ids, s.investments, s.loans, s.vault]);
 
-  const total = res ? Object.values(res).reduce((x, v) => x + v.length, 0) : 0;
+  const countOf = (k: Scope) => !res ? 0 : k === 'tx' ? res.tx.length : k === 'people' ? res.people.length : k === 'money' ? res.accounts.length + res.cards.length + res.ids.length + res.invest.length
+    : k === 'allocs' ? res.allocs.length : k === 'go' ? res.go.length + res.vault.length : Object.values(res).reduce((x, v) => x + v.length, 0);
+  const total = countOf(scope);
   const open = (name: string, params?: object) => {
     if (query) s.pushRecent(q.trim());
     Keyboard.dismiss();
@@ -91,23 +103,30 @@ export function SearchScreen({ navigation }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
       <Glow />
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <Animated.View style={{ paddingHorizontal: 20, paddingTop: 6, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 60 }}>
+        <Animated.View style={{ paddingHorizontal: 20, paddingTop: 6, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) }] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 60 }}>
             <BackButton onPress={() => navigation.goBack()} />
-            <TextInput ref={input} value={q} onChangeText={setQ} placeholder="Search anything" placeholderTextColor="#B5BBCB" returnKeyType="search"
-              onSubmitEditing={() => q.trim() && s.pushRecent(q.trim())} selectionColor={C.navy} autoCorrect={false}
-              style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 24, letterSpacing: -0.5, paddingVertical: 0 }]} />
-            {q ? (
-              <Pressable accessibilityLabel="Clear" onPress={() => { tap(); setQ(''); input.current?.focus(); }} hitSlop={10}
-                style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-                <X size={15} color={C.ink} strokeWidth={2.6} />
-              </Pressable>
-            ) : null}
+            <View style={{ flex: 1, minWidth: 0, height: 46, borderRadius: 12, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
+              <Search size={18} color={C.ink3} strokeWidth={2.4} />
+              <TextInput ref={input} value={q} onChangeText={setQ} placeholder="Search entries, people, banks" placeholderTextColor="#A9B0C2" returnKeyType="search"
+                onSubmitEditing={() => q.trim() && s.pushRecent(q.trim())} selectionColor={C.navy} cursorColor={C.navy} autoCorrect={false} underlineColorAndroid="transparent"
+                style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.semi, fontSize: 15.5, paddingVertical: 0, height: 46 }]} />
+              {q ? (
+                <Pressable accessibilityLabel="Clear" onPress={() => { tap(); setQ(''); input.current?.focus(); }} hitSlop={10}
+                  style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+                  <X size={13} color={C.ink} strokeWidth={2.8} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-          <Animated.View style={{ height: 2, backgroundColor: C.navy, borderRadius: 1, transform: [{ scaleX: enter }] }} />
-          <T v="caption" style={{ marginTop: 8 }}>
-            {res ? `${total} result${total === 1 ? '' : 's'}` : 'Entries, allocations, banks, cards, UPI IDs, investments, people'}
-          </T>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingVertical: 4 }} style={{ marginHorizontal: -20 }}>
+            <View style={{ width: 12 }} />
+            {SCOPES.map(([k, l]) => {
+              const n = res ? countOf(k) : undefined;
+              return <Chip key={k} label={n !== undefined && k !== 'all' ? `${l} ${n}` : l} on={scope === k} onPress={() => setScope(k)} />;
+            })}
+            <View style={{ width: 12 }} />
+          </ScrollView>
         </Animated.View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
@@ -145,6 +164,7 @@ export function SearchScreen({ navigation }: any) {
             </>
           )}
 
+          {!res && <T v="caption" style={{ marginTop: 10 }}>Search by name, note, bank, card digits, UPI ID, allocation or an amount like 450.</T>}
           {res && total === 0 && (
             <View style={{ alignItems: 'center', paddingTop: 60 }}>
               <Search size={28} color={C.ink3} strokeWidth={2} />
@@ -153,7 +173,7 @@ export function SearchScreen({ navigation }: any) {
             </View>
           )}
 
-          {res && res.go.length > 0 && (
+          {res && shows('go') && res.go.length > 0 && (
             <Group title="Go to" count={res.go.length} delay={0}>
               {res.go.map((x) => (
                 <Pressable key={x.label} onPress={() => { tap(); open(x.go[0], x.go[1]); }} style={rowStyle}>
@@ -165,7 +185,7 @@ export function SearchScreen({ navigation }: any) {
             </Group>
           )}
 
-          {res && res.allocs.length > 0 && (
+          {res && shows('allocs') && res.allocs.length > 0 && (
             <Group title="Allocations" count={res.allocs.length} delay={40}>
               {res.allocs.map((a) => {
                 const r = allocRow(s, a, s.month);
@@ -180,16 +200,20 @@ export function SearchScreen({ navigation }: any) {
             </Group>
           )}
 
-          {res && res.tx.length > 0 && (
-            <Group title="Entries" count={res.tx.length} delay={80}>
-              {res.tx.slice(0, 25).map((t, i) => (
+          {res && shows('tx') && res.tx.length > 0 && (
+            <Group title="Entries" count={res.tx.length} delay={20} more={res.tx.length > 3 ? 'See in Activity' : undefined} onMore={() => open('Activity', { q: q.trim() })}>
+              {res.tx.slice(0, scope === 'tx' ? 60 : 6).map((t, i) => (
                 <View key={t.id}>{i > 0 && <Divider inset={52} />}<TxRow t={t} onPress={() => open('Activity', { focus: t.id })} /></View>
               ))}
-              {res.tx.length > 25 && <Pressable onPress={() => open('Activity', { q: q.trim() })}><Text style={{ fontFamily: F.semi, fontSize: 13, color: C.navy, marginTop: 6 }}>See all {res.tx.length} in Activity</Text></Pressable>}
+              {scope !== 'tx' && res.tx.length > 6 && (
+                <Pressable onPress={() => setScope('tx')} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line }}>
+                  <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.navy, textAlign: 'center' }}>Show all {res.tx.length} entries</Text>
+                </Pressable>
+              )}
             </Group>
           )}
 
-          {res && res.people.length > 0 && (
+          {res && shows('people') && res.people.length > 0 && (
             <Group title="People" count={res.people.length} delay={120}>
               {res.people.map((p) => {
                 const sum = s.tx.filter((t) => t.person === p && t.dir === 'out').reduce((x, t) => x + t.amount, 0);
@@ -203,7 +227,7 @@ export function SearchScreen({ navigation }: any) {
             </Group>
           )}
 
-          {res && res.accounts.length > 0 && (
+          {res && shows('money') && res.accounts.length > 0 && (
             <Group title="Bank accounts" count={res.accounts.length} delay={160}>
               {res.accounts.map((a) => (
                 <Pressable key={a.id} onPress={() => { tap(); open('Account', { id: a.id }); }} style={rowStyle}>
@@ -215,10 +239,10 @@ export function SearchScreen({ navigation }: any) {
             </Group>
           )}
 
-          {res && (res.cards.length > 0 || res.ids.length > 0) && (
+          {res && shows('money') && (res.cards.length > 0 || res.ids.length > 0) && (
             <Group title="Cards & IDs" count={res.cards.length + res.ids.length} delay={200}>
               {res.cards.map((c) => (
-                <Pressable key={c.id} onPress={() => { tap(); open('Wallet', { tab: 'cards' }); }} style={rowStyle}>
+                <Pressable key={c.id} onPress={() => { tap(); open('CardActivity', { id: c.id }); }} style={rowStyle}>
                   <IconCircle Icon={CreditCard} size={36} square />
                   <View style={{ flex: 1 }}><T v="title">{c.bank} {c.kind}</T><T v="caption">{c.last4 ? `•••• ${c.last4}` : 'Number not added'}{c.expiry ? ` · ${c.expiry}` : ''}</T></View>
                 </Pressable>
@@ -232,7 +256,7 @@ export function SearchScreen({ navigation }: any) {
             </Group>
           )}
 
-          {res && res.invest.length > 0 && (
+          {res && shows('money') && res.invest.length > 0 && (
             <Group title="Investments" count={res.invest.length} delay={240}>
               {res.invest.map((i) => (
                 <Pressable key={i.id} onPress={() => { tap(); open('Investments'); }} style={rowStyle}>
@@ -244,7 +268,7 @@ export function SearchScreen({ navigation }: any) {
             </Group>
           )}
 
-          {res && res.vault.length > 0 && (
+          {res && shows('go') && res.vault.length > 0 && (
             <Group title="Vault" count={res.vault.length} delay={280}>
               {res.vault.map((v) => (
                 <Pressable key={v.id} onPress={() => { tap(); open('Profile'); }} style={rowStyle}>

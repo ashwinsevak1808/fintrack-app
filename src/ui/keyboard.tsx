@@ -21,21 +21,26 @@ export function useKeyboard(): Kb {
 }
 
 // How many pixels of `ref`'s view the keyboard covers right now.
+// If the window already shrank for the keyboard, the view's bottom sits above it and this is 0.
 function useOverlap(ref: React.RefObject<any>, kb: Kb) {
   const [overlap, setOverlap] = useState(0);
-  useEffect(() => {
+  const measure = () => {
     if (!kb.h) { setOverlap(0); return; }
-    ref.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => setOverlap(Math.max(0, Math.round(y + h - kb.top))));
-  }, [kb.h, kb.top]);
-  return overlap;
+    ref.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      const v = Math.max(0, Math.round(y + h - kb.top));
+      setOverlap((o) => (Math.abs(o - v) > 2 ? v : o));
+    });
+  };
+  useEffect(measure, [kb.h, kb.top]);
+  return { overlap, measure };
 }
 
 // Pads its bottom by the covered part, so a sheet or a screen's footer sits right above the keyboard.
 export function KeyboardLift({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const ref = useRef<any>(null);
   const kb = useKeyboard();
-  const overlap = useOverlap(ref, kb);
-  return <View ref={ref} style={[style, { paddingBottom: overlap }]}>{children}</View>;
+  const { overlap, measure } = useOverlap(ref, kb);
+  return <View ref={ref} onLayout={measure} style={[style, { paddingBottom: overlap }]}>{children}</View>;
 }
 
 // A ScrollView for forms: leaves room under the last field and scrolls the focused field into view.
@@ -46,7 +51,9 @@ export function FormScroll({ children, contentContainerStyle, style, onScroll, f
   const scroll = useRef<any>(null);
   const y = useRef(0);
   const kb = useKeyboard();
-  const overlap = useOverlap(wrap, kb);
+  // Inside a sheet the sheet itself is lifted, so no extra room is added here (it doubled the gap).
+  const { overlap: raw } = useOverlap(wrap, kb);
+  const overlap = fit ? 0 : raw;
   const reveal = () => {
     if (!kb.h) return;
     setTimeout(() => {
@@ -63,7 +70,7 @@ export function FormScroll({ children, contentContainerStyle, style, onScroll, f
       });
     }, 80);
   };
-  useEffect(reveal, [kb.h, kb.top, overlap]);
+  useEffect(reveal, [kb.h, kb.top, raw]);
   useEffect(() => { const s = DeviceEventEmitter.addListener(FOCUS, reveal); return () => s.remove(); }, [kb.h, kb.top]);
   const base = (StyleSheet.flatten(contentContainerStyle) ?? {}) as ViewStyle;
   return (

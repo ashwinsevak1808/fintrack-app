@@ -79,6 +79,7 @@ interface Store extends Data {
   updateTx: (t: Tx) => void;
   removeTx: (id: string) => void;
   removeTxs: (ids: string[]) => void;
+  patchTxs: (ids: string[], patch: Partial<Tx>) => void;
   importTxs: (list: Tx[], seen: string[]) => void;
   addLoan: (l: Loan) => void;
   updateLoan: (id: string, patch: Partial<Loan>) => void;
@@ -169,6 +170,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updateTx: (t) => update((d) => ({ ...d, tx: d.tx.map((x) => (x.id === t.id ? t : x)), months: withRecord(d, t.date) })),
     removeTx: (id) => update((d) => ({ ...d, tx: d.tx.filter((t) => t.id !== id) })),
     removeTxs: (ids) => { const k = new Set(ids); update((d) => ({ ...d, tx: d.tx.filter((t) => !k.has(t.id)) })); },
+    // Same change to many entries: move to an account or card, set an allocation, mark card spends paid.
+    patchTxs: (ids, patch) => {
+      const k = new Set(ids);
+      update((d) => ({ ...d, tx: d.tx.map((t) => {
+        if (!k.has(t.id)) return t;
+        const n: Tx = { ...t, ...patch };
+        if ('card' in patch && !patch.card) { delete n.card; delete n.paid; }
+        if ('paid' in patch && !patch.paid) delete n.paid;
+        if ('alloc' in patch && !patch.alloc) delete n.alloc;
+        if (n.dir !== 'out') { delete n.alloc; delete n.card; delete n.paid; }
+        return n;
+      }) }));
+    },
     importTxs: (list, seen) => update((d) => {
       const have = new Set(d.tx.map((t) => t.id));
       const fresh = list.filter((t) => !have.has(t.id));
@@ -179,7 +193,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updateLoan: (id, patch) => update((d) => ({ ...d, loans: d.loans.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
     removeLoan: (id) => update((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== id) })),
     saveCard: (c) => update((d) => ({ ...d, cards: upsert(d.cards, c) })),
-    removeCard: (id) => update((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) })),
+    removeCard: (id) => update((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id), tx: d.tx.map((t) => { if (t.card !== id) return t; const { card, paid, ...rest } = t; return rest; }) })),
     saveAlloc: (a) => update((d) => ({ ...d, allocs: upsert(d.allocs, a) })),
     archiveAlloc: (id) => update((d) => ({ ...d, allocs: d.allocs.map((a) => (a.id === id ? { ...a, archived: monthKey(todayISO()) } : a)) })),
     setPlan: (m, plan) => update((d) => ({ ...d, plans: { ...d.plans, [m]: plan } })),

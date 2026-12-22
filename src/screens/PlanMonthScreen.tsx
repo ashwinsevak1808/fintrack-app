@@ -94,7 +94,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
                     </Pressable>
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: v ? C.navy : C.line, height: 34 }}>
                       <Text style={{ fontFamily: F.bold, fontSize: 16, color: v ? C.ink : C.ink3, marginRight: 2 }}>₹</Text>
-                      <TextInput value={String(v)} keyboardType="number-pad" accessibilityLabel={`Amount for ${a.name}`} selectTextOnFocus onFocus={announceFocus}
+                      <TextInput underlineColorAndroid="transparent" value={String(v)} keyboardType="number-pad" accessibilityLabel={`Amount for ${a.name}`} selectTextOnFocus onFocus={announceFocus}
                         onChangeText={(t) => set(a.id, Number(t.replace(/\D/g, '') || 0))}
                         style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 16, color: C.ink, textAlign: 'center', paddingVertical: 0 }]} />
                     </View>

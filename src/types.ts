@@ -37,8 +37,11 @@ export interface Tx {
   title: string;
   note?: string;
   person?: string;
-  account: AccountId;
+  account: AccountId;      // for a card spend: the bank account that pays the card's bill
   toAccount?: AccountId;
+  time?: string;           // HH:MM, when known (SMS time, or when it was typed in)
+  card?: string;           // BankCard id when it was paid by card
+  paid?: string;           // card spends: YYYY-MM-DD the bill covering it was paid; unset = still owed
 }
 
 export interface Loan {
