@@ -405,7 +405,7 @@ export function Sheet({ visible, onClose, children, title, sub, footer }: { visi
               <IconBtn Icon={X} label="Close" tone="ghost" size={32} onPress={onClose} />
             </View>
           ) : null}
-          <FormScroll style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto' }} contentContainerStyle={{ padding: 20, paddingTop: title ? 12 : 16 }}>{children}</FormScroll>
+          <FormScroll fit contentContainerStyle={{ padding: 20, paddingTop: title ? 12 : 16 }}>{children}</FormScroll>
           {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View> : null}
         </SafeAreaView>
       </KeyboardLift>

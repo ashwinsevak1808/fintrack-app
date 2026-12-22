@@ -39,7 +39,9 @@ export function KeyboardLift({ style, children }: { style?: StyleProp<ViewStyle>
 }
 
 // A ScrollView for forms: leaves room under the last field and scrolls the focused field into view.
-export function FormScroll({ children, contentContainerStyle, style, onScroll, ...rest }: ScrollViewProps & { children: React.ReactNode }) {
+// `fit`: size to the content (inside a bottom sheet with a max height) instead of filling the screen.
+// Never mix flex: 1 with flexBasis 'auto' here: on Android that resolves to a height of 0.
+export function FormScroll({ children, contentContainerStyle, style, onScroll, fit, ...rest }: ScrollViewProps & { children: React.ReactNode; fit?: boolean }) {
   const wrap = useRef<any>(null);
   const scroll = useRef<any>(null);
   const y = useRef(0);
@@ -65,8 +67,8 @@ export function FormScroll({ children, contentContainerStyle, style, onScroll, .
   useEffect(() => { const s = DeviceEventEmitter.addListener(FOCUS, reveal); return () => s.remove(); }, [kb.h, kb.top]);
   const base = (StyleSheet.flatten(contentContainerStyle) ?? {}) as ViewStyle;
   return (
-    <View ref={wrap} style={[{ flex: 1 }, style]}>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} scrollEventThrottle={16} {...rest}
+    <View ref={wrap} style={[fit ? { flexShrink: 1 } : { flex: 1 }, style]}>
+      <ScrollView ref={scroll} style={fit ? { flexGrow: 0 } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} scrollEventThrottle={16} {...rest}
         onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y; onScroll?.(e); }}
         contentContainerStyle={[base, { paddingBottom: (Number(base.paddingBottom ?? base.padding ?? 0)) + overlap }]}>
         {children}
