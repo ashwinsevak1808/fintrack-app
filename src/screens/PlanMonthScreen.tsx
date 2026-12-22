@@ -7,6 +7,7 @@ import { C, F, shadow } from '../theme';
 import { monthPlan, plannedFor, summary, inRange } from '../lib/calc';
 import { compact, monthName } from '../lib/format';
 import { useStore } from '../store';
+import { Glow } from '../ui/brand';
 import { Amt, Button, Divider, Header, T, inputStyle, tap, thud, useRupees } from '../ui/kit';
 import { AllocIcon, KIND_LABEL } from '../ui/parts';
 
@@ -31,7 +32,9 @@ export function PlanMonthScreen({ navigation, route }: any) {
   const save = () => { s.setPlan(month, vals); thud(); navigation.goBack(); };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title={`Plan ${monthName(month)}`} onBack={() => navigation.goBack()} close />
       </View>
@@ -108,9 +111,10 @@ export function PlanMonthScreen({ navigation, route }: any) {
         </Pressable>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.surface }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={free < 0 && !estimated ? `Save anyway · over by ${compact(-free, s.hidden)}` : 'Save plan'} Icon={Check} onPress={save} />
       </View>
     </SafeAreaView>
+    </View>
   );
 }

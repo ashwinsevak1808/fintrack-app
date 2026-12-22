@@ -1,14 +1,13 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronLeft, Pencil, Plus, Receipt } from 'lucide-react-native';
+import { Text, View } from 'react-native';
+import { Pencil, Plus, Receipt } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { allocRow, byDateDesc, monthPlan, plannedFor, potBalance, summary, inRange } from '../lib/calc';
 import { compact, monthName, monthShort } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
-import { Amt, BigMoney, Button, Card, Divider, Empty, IconBtn, Ring, Section, T, useRupees } from '../ui/kit';
+import { Amt, BackButton, BigMoney, Button, Card, Divider, Empty, IconBtn, Ring, Section, T, useRupees } from '../ui/kit';
+import { SliverScreen } from '../ui/ds';
 import { KIND_LABEL, MonthFilter, SpendTree } from '../ui/parts';
 
 export function AllocationScreen({ navigation, route }: any) {
@@ -28,51 +27,60 @@ export function AllocationScreen({ navigation, route }: any) {
   const hist = months.map((m) => ({ m, planned: plannedFor(s, m, a), spent: summary(inRange(s.tx, { kind: 'month', month: m })).byAlloc[a.id] ?? 0 }));
   const hmax = Math.max(1, ...hist.map((h) => Math.max(h.planned, h.spent)));
 
+  const label = isPot ? 'Balance' : r.left < 0 ? 'Over budget by' : 'Left to spend';
+  const value = isPot ? potBalance(s, a, s.month) : Math.abs(r.left);
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderBottomLeftRadius: 24, borderBottomRightRadius: 24, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', width: 300, height: 300, borderRadius: 150, right: -120, top: -100, backgroundColor: 'rgba(130,150,255,0.12)' }} />
-          <SafeAreaView edges={['top']} style={{ paddingHorizontal: 20, paddingBottom: 24 }}>
-            <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <IconBtn Icon={ChevronLeft} label="Back" tone="dark" onPress={() => navigation.goBack()} />
-              <MonthFilter dark onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
-              <IconBtn Icon={Pencil} label="Edit allocation" tone="dark" onPress={() => navigation.navigate('EditAlloc', { id: a.id })} />
+    <SliverScreen
+      left={<BackButton dark onPress={() => navigation.goBack()} />}
+      expanded={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon size={18} color="#fff" strokeWidth={2.2} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 16, color: '#fff' }} numberOfLines={1}>{a.name}</Text>
+            <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.72)' }} numberOfLines={1}>{KIND_LABEL[a.kind]} · {compact(a.monthly)}/month</Text>
+          </View>
+        </View>
+      }
+      collapsed={
+        <View>
+          <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.72)' }} numberOfLines={1}>{a.name} · {label}</Text>
+          <Amt style={{ fontFamily: F.bold, fontSize: 17, color: '#fff' }}>{rs(value)}</Amt>
+        </View>
+      }
+      right={
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <MonthFilter dark short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
+          <IconBtn Icon={Pencil} label="Edit allocation" tone="dark" onPress={() => navigation.navigate('EditAlloc', { id: a.id })} />
+        </View>
+      }
+      hero={
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.78)' }}>{label} · {monthName(s.month)}</Text>
+              <BigMoney value={value} size={34} color={r.left < 0 && !isPot ? '#FFB3C1' : '#fff'} />
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon size={20} color="#fff" strokeWidth={2.2} />
-                  </View>
-                  <View>
-                    <Text style={{ fontFamily: F.bold, fontSize: 19, color: '#fff' }}>{a.name}</Text>
-                    <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>{KIND_LABEL[a.kind]} · {compact(a.monthly)}/month</Text>
-                  </View>
-                </View>
-                <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.78)', marginTop: 18 }}>{isPot ? 'Balance' : r.left < 0 ? 'Over budget by' : 'Left to spend'}</Text>
-                <BigMoney value={isPot ? potBalance(s, a, s.month) : Math.abs(r.left)} size={32} color={r.left < 0 && !isPot ? '#FFB3C1' : '#fff'} />
+            {!isPot && (
+              <Ring pct={r.pct} size={80} stroke={8} color={r.left < 0 ? '#FFB3C1' : '#9FB2FF'} track="rgba(255,255,255,0.14)">
+                <Text style={{ fontFamily: F.bold, fontSize: 17, color: '#fff' }}>{Math.round(r.pct)}%</Text>
+                <Text style={{ fontFamily: F.semi, fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>used</Text>
+              </Ring>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, paddingVertical: 10 }}>
+            {[['Carried in', r.carry], ['Added', r.planned + r.sweptIn], ['Spent', r.spent]].map(([l, v], i) => (
+              <View key={l as string} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.12)' }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>{l as string}</Text>
+                <Amt style={{ fontFamily: F.bold, fontSize: 14, color: '#fff', marginTop: 3 }}>{rs(v as number)}</Amt>
               </View>
-              {!isPot && (
-                <Ring pct={r.pct} size={86} stroke={8} color={r.left < 0 ? '#FFB3C1' : '#9FB2FF'} track="rgba(255,255,255,0.14)">
-                  <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>{Math.round(r.pct)}%</Text>
-                  <Text style={{ fontFamily: F.semi, fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>used</Text>
-                </Ring>
-              )}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-              {[['Carried in', r.carry], ['Added', r.planned + r.sweptIn], ['Spent', r.spent]].map(([l, v]) => (
-                <View key={l as string} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 10 }}>
-                  <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{l as string}</Text>
-                  <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 3 }}>{rs(v as number)}</Amt>
-                </View>
-              ))}
-            </View>
-          </SafeAreaView>
-        </LinearGradient>
-
+            ))}
+          </View>
+        </View>
+      }>
         <View style={{ paddingHorizontal: 20 }}>
-          <Button title={isPot ? 'Spend from this' : 'Add expense here'} Icon={Plus} style={{ marginTop: 16 }}
+          <Button title={isPot ? 'Spend from this' : 'Add expense here'} Icon={Plus} style={{ marginTop: 12 }}
             onPress={() => navigation.navigate('Add', { type: 'out', alloc: a.id })} />
 
           {hist.length > 1 && (
@@ -117,7 +125,6 @@ export function AllocationScreen({ navigation, route }: any) {
             </Card>
           )}
         </View>
-      </ScrollView>
-    </View>
+    </SliverScreen>
   );
 }

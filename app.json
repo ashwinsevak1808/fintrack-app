@@ -6,10 +6,10 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F4F6FA",
+    "backgroundColor": "#F3F5F9",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#23336B",
+        "backgroundColor": "#1F2D66",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -18,7 +18,8 @@
         "USE_BIOMETRIC",
         "USE_FINGERPRINT",
         "POST_NOTIFICATIONS",
-        "SCHEDULE_EXACT_ALARM"
+        "SCHEDULE_EXACT_ALARM",
+        "CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -45,6 +46,23 @@
           "color": "#1F2D66",
           "defaultChannel": "reminders",
           "icon": "./assets/notification-icon.png"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "FinTrack uses the camera only to read a card you choose to scan. The photo stays on your phone and is deleted right after.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#1F2D66",
+          "imageWidth": 112,
+          "resizeMode": "contain"
         }
       ]
     ]

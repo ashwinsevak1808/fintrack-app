@@ -8,6 +8,7 @@ import { accountMonth, allocRow, isActive } from '../lib/calc';
 import { compact, inr, monthLabel, monthName } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
+import { Glow } from '../ui/brand';
 import { Amt, Button, Card, Chip, Divider, Field, Header, Label, Section, T, thud, useRupees } from '../ui/kit';
 import { AllocIcon } from '../ui/parts';
 
@@ -51,7 +52,9 @@ export function StartMonthScreen({ navigation, route }: any) {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title="New month" onBack={() => navigation.goBack()} close />
       </View>
@@ -133,9 +136,10 @@ export function StartMonthScreen({ navigation, route }: any) {
           </Card>
         )}
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.surface }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={`Start ${monthName(month)} and plan it`} Icon={ArrowRight} onPress={start} />
       </View>
     </SafeAreaView>
+    </View>
   );
 }

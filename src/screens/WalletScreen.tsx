@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Check, ChevronLeft, ChevronRight, Copy, Landmark, Layers, List, Pencil, Plus, QrCode, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, CreditCard, Keyboard, Layers, List, Pencil, Plus, QrCode, ScanLine, ShieldCheck, Tag, Trash2, User } from 'lucide-react-native';
 import { BankCard, IdKind, PayId } from '../types';
 import { ID_KINDS } from '../data/seed';
 import { C, F, float, shadow } from '../theme';
@@ -9,7 +9,9 @@ import { accountMonth } from '../lib/calc';
 import { compact, monthLabel, uid } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Card, Chip, Divider, Empty, Field, IconBtn, IconCircle, Label, Screen, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
-import { CARD_H, CardFace, cardColors } from '../ui/parts';
+import { CARD_H, CardFace } from '../ui/parts';
+import { BankMark, NetworkMark } from '../ui/brand';
+import { DetailRow, SwipeRow, useUndo } from '../ui/ds';
 import { AccountSheet } from './AccountScreen';
 
 type Tab = 'cards' | 'ids' | 'accounts';
@@ -70,7 +72,7 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
             : { transform: [{ translateY: y }, { scale }], opacity: k === 2 ? Animated.add(0.55, Animated.multiply(progress, 0.45)) : 1 };
           return (
             <Animated.View key={card.id + ':' + k} {...(isFront ? pan.panHandlers : {})}
-              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 20 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.2 : 0.1 }, style]}>
+              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 20 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.18 : 0.08 }, style]}>
               <CardFace c={card} />
             </Animated.View>
           );
@@ -90,18 +92,13 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
       </View>
 
       <Card pad={0} style={{ paddingHorizontal: 16, marginTop: 16 }}>
-        {[['Bank', c.bank], ['Type', `${c.kind} card`], ['Number', c.last4 ? `•••• ${c.last4}` : 'Not added'], ['Expires', c.expiry || 'Not added'], ['Network', c.network || 'Not added']].map(([k, v], i) => (
-          <View key={k}>
-            {i > 0 && <Divider />}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 46, gap: 12 }}>
-              <T v="label">{k}</T>
-              <T v="title" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', color: v === 'Not added' ? C.ink3 : C.ink }}>{v}</T>
-            </View>
-          </View>
-        ))}
+        <DetailRow Icon={CreditCard} label="Card number" value={c.last4 ? `•••• •••• •••• ${c.last4}` : 'Not added'} muted={!c.last4} />
+        <DetailRow Icon={CalendarDays} label="Valid till" value={c.expiry || 'Not added'} muted={!c.expiry} />
+        <DetailRow Icon={Tag} label="Network and type" value={[c.network, c.kind].filter(Boolean).join(' · ')} />
+        <DetailRow Icon={User} label="Card holder" value={c.holder || 'Not added'} muted={!c.holder} last />
       </Card>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Button title="Edit card" Icon={Pencil} size="md" kind="outline" style={{ flex: 1 }} onPress={() => onEdit(c)} />
+        <Button title="Edit card" Icon={Pencil} size="md" kind="tonal" style={{ flex: 1 }} onPress={() => onEdit(c)} />
         <Button title="Remove" Icon={Trash2} size="md" kind="danger" style={{ flex: 1 }} onPress={() => onRemove(c)} />
       </View>
       {n > 1 && <T v="caption" style={{ textAlign: 'center', marginTop: 12 }}>Swipe the card to see the next one</T>}
@@ -115,7 +112,7 @@ function IdRow({ p, onEdit }: { p: PayId; onEdit: () => void }) {
   const acc = s.accounts.find((a) => a.id === p.account)?.name;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-      <IconCircle Icon={QrCode} size={36} square />
+      {acc ? <BankMark name={acc} size={38} /> : <IconCircle Icon={QrCode} size={38} square />}
       <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => { tap(); onEdit(); }}>
         <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }} numberOfLines={1} selectable>{p.value}</Text>
         <T v="caption" numberOfLines={1} style={{ marginTop: 1 }}>{p.label}{acc ? ` · ${acc}` : ''}</T>
@@ -136,11 +133,13 @@ export function WalletScreen({ navigation, route }: any) {
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'cards');
   const [view, setView] = useState<'stack' | 'list'>('stack');
   const [viewSheet, setViewSheet] = useState(false);
-  const [remove, setRemove] = useState<BankCard | null>(null);
   const [idEdit, setIdEdit] = useState<PayId | null>(null);
   const [idNew, setIdNew] = useState(false);
   const [accSheet, setAccSheet] = useState(false);
+  const { undoable, node: undoBar } = useUndo();
   useEffect(() => { if (route.params?.tab) { setTab(route.params.tab); navigation.setParams({ tab: undefined }); } }, [route.params?.tab]);
+  useEffect(() => { if (route.params?.add) { setTab('accounts'); setAccSheet(true); navigation.setParams({ add: undefined }); } }, [route.params?.add]);
+  const removeCard = (c: BankCard) => undoable(`Removed ${c.bank} card`, () => s.removeCard(c.id));
   const edit = (c: BankCard) => navigation.navigate('AddCard', { id: c.id });
   const accounts = s.accounts.filter((a) => !a.archived).map((a) => accountMonth(s, a, s.month));
   const groups = (Object.keys(ID_KINDS) as IdKind[]).map((k) => ({ k, items: s.ids.filter((x) => x.kind === k) })).filter((g) => g.items.length);
@@ -152,8 +151,8 @@ export function WalletScreen({ navigation, route }: any) {
   };
 
   return (
-    <Screen>
-      <TitleBar title="Wallet" sub={`${s.cards.length} cards · ${s.ids.length} IDs · ${accounts.length} banks`} right={
+    <Screen overlay={undoBar}>
+      <TitleBar title="Wallet" sub={`${s.cards.length} ${s.cards.length === 1 ? 'card' : 'cards'} · ${s.ids.length} ${s.ids.length === 1 ? 'ID' : 'IDs'} · ${accounts.length} ${accounts.length === 1 ? 'bank' : 'banks'}`} right={
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {tab === 'cards' && s.cards.length > 0 && <IconBtn Icon={view === 'stack' ? Layers : List} label="Card view" onPress={() => setViewSheet(true)} />}
           <IconBtn Icon={Plus} label="Add" onPress={add} />
@@ -164,35 +163,47 @@ export function WalletScreen({ navigation, route }: any) {
       {tab === 'cards' && (
         <>
           {s.cards.length === 0 ? (
-            <Pressable onPress={() => navigation.navigate('AddCard')}
-              style={{ height: CARD_H, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9D0E0', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <Plus size={26} color={C.ink} strokeWidth={2.4} />
-              <T v="title">Add your first card</T>
-            </Pressable>
+            <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
+              <View style={{ width: 120, height: 76, borderRadius: 12, backgroundColor: C.navy, padding: 12, justifyContent: 'space-between', transform: [{ rotate: '-6deg' }] }}>
+                <View style={{ width: 22, height: 16, borderRadius: 4, backgroundColor: '#E2CD93' }} />
+                <View style={{ flexDirection: 'row', gap: 4 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 18, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} />)}</View>
+              </View>
+              <T v="h2" style={{ marginTop: 18 }}>No cards saved</T>
+              <T v="label" style={{ textAlign: 'center', marginTop: 4, maxWidth: 280 }}>Scan a card with the camera or type the last 4 digits. The full number is never kept.</T>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 18, alignSelf: 'stretch' }}>
+                <Button title="Type it in" Icon={Keyboard} size="md" kind="tonal" style={{ flex: 1 }} onPress={() => navigation.navigate('AddCard')} />
+                <Button title="Scan card" Icon={ScanLine} size="md" style={{ flex: 1 }} onPress={() => navigation.navigate('AddCard', { scan: true })} />
+              </View>
+            </Card>
           ) : view === 'stack' ? (
-            <Wallet cards={s.cards} onEdit={edit} onRemove={setRemove} />
+            <Wallet cards={s.cards} onEdit={edit} onRemove={removeCard} />
           ) : (
-            <Card pad={0} style={{ paddingHorizontal: 16 }}>
-              {s.cards.map((c, i) => {
-                const [a] = cardColors(c.theme);
-                return (
-                  <View key={c.id}>
-                    {i > 0 && <Divider inset={72} />}
-                    <Pressable onPress={() => { tap(); edit(c); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, opacity: pressed ? 0.6 : 1 })}>
-                      <View style={{ width: 56, height: 36, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
+            <Card pad={0} style={{ overflow: 'hidden' }}>
+              {s.cards.map((c, i) => (
+                <View key={c.id}>
+                  {i > 0 && <Divider inset={86} />}
+                  <SwipeRow onDelete={() => removeCard(c)} label="Remove">
+                    <Pressable onPress={() => { tap(); edit(c); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1 })}>
+                      <View style={{ width: 56, height: 36, borderRadius: 8, overflow: 'hidden' }}>
                         <CardFace c={c} height={36} compactView />
+                        <View style={{ position: 'absolute', left: 6, top: 6 }}><BankMark name={c.bank} size={16} /></View>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <T v="title">{c.bank}</T>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <T v="title" numberOfLines={1}>{c.bank}</T>
                         <T v="caption">{c.kind}{c.last4 ? ` · •••• ${c.last4}` : ''}{c.expiry ? ` · ${c.expiry}` : ''}</T>
                       </View>
-                      <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.ink2 }}>{c.network}</Text>
-                      <ChevronRight size={17} color={C.ink3} />
+                      <NetworkMark network={c.network} height={18} />
                     </Pressable>
-                  </View>
-                );
-              })}
+                  </SwipeRow>
+                </View>
+              ))}
             </Card>
+          )}
+          {s.cards.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <Button title="Scan a card" Icon={ScanLine} size="md" kind="tonal" style={{ flex: 1 }} onPress={() => navigation.navigate('AddCard', { scan: true })} />
+              <Button title="Type it in" Icon={Keyboard} size="md" kind="tonal" style={{ flex: 1 }} onPress={() => navigation.navigate('AddCard')} />
+            </View>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: C.mist }}>
             <ShieldCheck size={17} color={C.navy} strokeWidth={2.2} />
@@ -207,9 +218,14 @@ export function WalletScreen({ navigation, route }: any) {
         ) : groups.map((g) => (
           <View key={g.k} style={{ marginBottom: 14 }}>
             <Label>{ID_KINDS[g.k].toUpperCase()}</Label>
-            <Card pad={0} style={{ paddingHorizontal: 16 }}>
+            <Card pad={0} style={{ overflow: 'hidden' }}>
               {g.items.map((p, i) => (
-                <View key={p.id}>{i > 0 && <Divider inset={48} />}<IdRow p={p} onEdit={() => { setIdNew(false); setIdEdit(p); }} /></View>
+                <View key={p.id}>
+                  {i > 0 && <Divider inset={66} />}
+                  <SwipeRow onDelete={() => undoable(`Deleted ${p.value}`, () => s.removeId(p.id))}>
+                    <View style={{ paddingHorizontal: 16 }}><IdRow p={p} onEdit={() => { setIdNew(false); setIdEdit(p); }} /></View>
+                  </SwipeRow>
+                </View>
               ))}
             </Card>
           </View>
@@ -218,13 +234,15 @@ export function WalletScreen({ navigation, route }: any) {
 
       {tab === 'accounts' && (
         <>
-          <T v="caption" style={{ marginBottom: 10 }}>{monthLabel(s.month)} · opening balance, money in and out, closing balance</T>
+          {accounts.length === 0 ? (
+            <Card><Empty Icon={CreditCard} title="No bank accounts yet" sub="Add the account your salary lands in, then any others. Balances work out from your entries." action="Add bank account" onAction={() => setAccSheet(true)} /></Card>
+          ) : <T v="caption" style={{ marginBottom: 10 }}>{monthLabel(s.month)} · opening balance, money in and out, closing balance</T>}
           <View style={{ gap: 10 }}>
             {accounts.map((a) => (
               <Pressable key={a.acc.id} onPress={() => { tap(); navigation.navigate('Account', { id: a.acc.id }); }}
                 style={({ pressed }) => [{ backgroundColor: C.surface, borderRadius: 20, padding: 16, transform: [{ scale: pressed ? 0.98 : 1 }] }, shadow]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <IconCircle Icon={Landmark} size={38} square />
+                  <BankMark name={a.acc.name} size={42} />
                   <View style={{ flex: 1 }}>
                     <T v="title">{a.acc.name}</T>
                     <T v="caption">{a.acc.type}{a.acc.last4 ? ` ·· ${a.acc.last4}` : ''}{a.acc.role && a.acc.role.toLowerCase() !== a.acc.type.toLowerCase() ? ` · ${a.acc.role}` : ''}</T>
@@ -242,16 +260,9 @@ export function WalletScreen({ navigation, route }: any) {
               </Pressable>
             ))}
           </View>
-          <Button title="Add bank account" kind="tonal" size="md" Icon={Plus} style={{ marginTop: 14 }} onPress={() => setAccSheet(true)} />
+          {accounts.length > 0 && <Button title="Add bank account" kind="tonal" size="md" Icon={Plus} style={{ marginTop: 14 }} onPress={() => setAccSheet(true)} />}
         </>
       )}
-
-      <Sheet visible={!!remove} onClose={() => setRemove(null)} title={`Remove ${remove?.bank ?? ''} card?`} sub="Only the card details are removed. Entries stay as they are.">
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="Cancel" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setRemove(null)} />
-          <Button title="Remove" size="md" style={{ flex: 1 }} color={C.down} onPress={() => { s.removeCard(remove!.id); setRemove(null); }} />
-        </View>
-      </Sheet>
 
       <Sheet visible={viewSheet} onClose={() => setViewSheet(false)} title="Show cards as">
         {([['stack', 'Card deck', 'Swipe through your cards one by one', Layers], ['list', 'List', 'Every card in one compact list', List]] as const).map(([k, t, sub, I], i) => (

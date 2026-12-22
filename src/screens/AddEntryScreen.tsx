@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { budgetAlert } from '../lib/notify';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { AlertTriangle, CalendarDays, Plus, CheckCircle2, ChevronLeft, ChevronRight, Landmark } from 'lucide-react-native';
 import { AccountId, CatId, EntryType } from '../types';
 import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
 import { C, F, card } from '../theme';
@@ -10,7 +10,9 @@ import { allocRow, isActive, monthPlan } from '../lib/calc';
 import { iconOf } from '../lib/icons';
 import { addDays, inr, monthKey, relDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
-import { Button, Chip, Field, Header, IconBtn, Label, Sheet, T, UnderlineTabs, inputStyle, useRupees } from '../ui/kit';
+import { Button, Chip, Empty, Field, Header, IconBtn, Label, Sheet, Spring, T, UnderlineTabs, inputStyle, tap, useRupees } from '../ui/kit';
+import { BankMark, Glow } from '../ui/brand';
+import { DateSheet, SelectField, SelectSheet } from '../ui/ds';
 import { CAT_ICON } from '../ui/parts';
 
 const MAX = 99999999;
@@ -32,6 +34,7 @@ export function AddEntryScreen({ navigation, route }: any) {
   const [person, setPerson] = useState(editing?.person ?? '');
   const [note, setNote] = useState(editing?.note ?? '');
   const [done, setDone] = useState<string | null>(null);
+  const [pick, setPick] = useState<'from' | 'to' | 'date' | null>(null);
 
   const value = Number(amount || 0);
   const isOut = type === 'out' || type === 'lent';
@@ -74,7 +77,7 @@ export function AddEntryScreen({ navigation, route }: any) {
       t = { ...base, dir: 'out' as const, cat: 'other' as CatId, alloc, person: p, title: `Lent to ${p}` };
       if (!editing) s.addLoan({ id: uid(), person: p!, amount: value, date, dir: 'lent', returned: 0, note: base.note });
     } else {
-      t = { ...base, dir: type, cat, alloc: type === 'out' ? alloc : undefined, person: p, title: title.trim() || p || CATS[cat].name };
+      t = { ...base, dir: type, cat, alloc: type === 'out' && alloc ? alloc : undefined, person: p, title: title.trim() || p || CATS[cat].name };
     }
     if (editing) s.updateTx(t); else s.addTx(t);
     if (before && s.notif.budget && before.avail > 0) {
@@ -90,8 +93,29 @@ export function AddEntryScreen({ navigation, route }: any) {
   const saveLabel = !value ? 'Enter an amount' : needsPerson && !person.trim() ? 'Add who you lent to'
     : editing ? 'Save changes' : type === 'in' ? 'Save income' : type === 'transfer' ? 'Save transfer' : type === 'lent' ? 'Save loan' : 'Save expense';
 
+  const accName = (id?: string) => s.accounts.find((a) => a.id === id)?.name ?? '';
+  const accOpts = (list: typeof accounts) => list.map((a) => ({ value: a.id, label: a.name, sub: `${a.type}${a.last4 ? ` ·· ${a.last4}` : ''}`, mark: <BankMark name={a.name} size={40} /> }));
+
+  if (!accounts.length) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+        <Glow />
+        <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, paddingHorizontal: 20 }}>
+          <Header title="New entry" onBack={() => navigation.goBack()} close />
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <View style={[card, { paddingVertical: 8 }]}>
+              <Empty Icon={Landmark} title="Add a bank account first" sub="Every entry comes out of, or goes into, an account. Add the one your salary lands in to start."
+                action="Add bank account" onAction={() => { navigation.goBack(); navigation.navigate('Tabs', { screen: 'Wallet', params: { tab: 'accounts', add: Date.now() } }); }} />
+            </View>
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+      <Glow />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingHorizontal: 20 }}>
@@ -118,18 +142,11 @@ export function AddEntryScreen({ navigation, route }: any) {
             ) : null}
           </View>
 
-          <View>
-            <Label>{type === 'transfer' ? 'From' : type === 'in' ? 'Into' : 'Paid from'}</Label>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {accounts.map((a) => <Chip key={a.id} label={a.name} sub={a.type} on={a.id === account} onPress={() => setAccount(a.id)} />)}
-            </View>
+          <View style={{ gap: 18 }}>
+            <SelectField label={type === 'transfer' ? 'From' : type === 'in' ? 'Into' : 'Paid from'} value={accName(account)} placeholder="Choose account"
+              left={account ? <BankMark name={accName(account)} size={30} /> : undefined} onPress={() => setPick('from')} />
             {type === 'transfer' && (
-              <>
-                <Label style={{ marginTop: 14 }}>To</Label>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {accounts.filter((a) => a.id !== account).map((a) => <Chip key={a.id} label={a.name} sub={a.type} on={a.id === toAcc} onPress={() => setToAccount(a.id)} />)}
-                </View>
-              </>
+              <SelectField label="To" value={accName(toAcc)} placeholder="Choose account" left={toAcc ? <BankMark name={accName(toAcc)} size={30} /> : undefined} onPress={() => setPick('to')} />
             )}
           </View>
 
@@ -137,8 +154,10 @@ export function AddEntryScreen({ navigation, route }: any) {
             <View>
               <Label>Allocation</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {choices.map((a) => <Chip key={a.id} label={a.name} Icon={iconOf(a.icon)} on={a.id === alloc} onPress={() => setAlloc(a.id)} />)}
+                {choices.map((a) => <Chip key={a.id} label={a.name} Icon={iconOf(a.icon)} on={a.id === alloc} onPress={() => setAlloc(alloc === a.id ? '' : a.id)} />)}
+                {!choices.length && <Chip label="Create an allocation" Icon={Plus} onPress={() => navigation.navigate('EditAlloc')} />}
               </View>
+              {!choices.length && <T v="caption" style={{ marginTop: 6 }}>Optional. Allocations are pots like Family or Rent that track what is left.</T>}
             </View>
           )}
 
@@ -156,24 +175,33 @@ export function AddEntryScreen({ navigation, route }: any) {
             {(type === 'lent' || (type === 'out' && cat === 'family')) && (
               <Field label={type === 'lent' ? 'Lent to' : 'Family member (optional)'} value={person} onChangeText={setPerson} placeholder="Name" />
             )}
-            <Field label="Note (optional)" value={note} onChangeText={setNote} caps="sentences" />
+            <Field label="Description (optional)" value={note} onChangeText={setNote} caps="sentences" multiline placeholder="Anything you want to remember about this" />
           </View>
 
           <View>
             <Label>Date</Label>
-            <View style={[card, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingHorizontal: 6, height: 52 }]}>
-              <IconBtn Icon={ChevronLeft} label="Previous day" tone="ghost" size={36} onPress={() => setDate(addDays(date, -1))} />
-              <T v="title">{relDay(date)}</T>
-              <IconBtn Icon={ChevronRight} label="Next day" tone="ghost" size={36} onPress={() => date < todayISO() && setDate(addDays(date, 1))} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <IconBtn Icon={ChevronLeft} label="Previous day" size={40} onPress={() => setDate(addDays(date, -1))} />
+              <Spring onPress={() => { tap(); setPick('date'); }} accessibilityRole="button" accessibilityLabel={`Date: ${relDay(date)}`} scaleTo={0.97}
+                style={{ flex: 1, height: 44, borderRadius: 14, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <CalendarDays size={16} color={C.navy} strokeWidth={2.3} />
+                <T v="title">{relDay(date)}</T>
+              </Spring>
+              <IconBtn Icon={ChevronRight} label="Next day" size={40} onPress={() => date < todayISO() && setDate(addDays(date, 1))} />
             </View>
           </View>
         </ScrollView>
 
-        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 }}>
           <Button title={saveLabel} Icon={ready ? CheckCircle2 : undefined} disabled={!ready} onPress={save} />
         </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      <SelectSheet visible={pick === 'from'} onClose={() => setPick(null)} title={type === 'transfer' ? 'Move from' : type === 'in' ? 'Received into' : 'Paid from'}
+        options={accOpts(accounts)} value={account} onSelect={setAccount} />
+      <SelectSheet visible={pick === 'to'} onClose={() => setPick(null)} title="Move to" options={accOpts(accounts.filter((a) => a.id !== account))} value={toAcc} onSelect={setToAccount} />
+      <DateSheet visible={pick === 'date'} onClose={() => setPick(null)} title="Date" value={date} minYear={2015} onSave={setDate} />
 
       <Sheet visible={!!done} onClose={() => navigation.goBack()}>
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>

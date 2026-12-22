@@ -7,7 +7,8 @@ import { Check, ChevronDown, ChevronLeft, Copy, Search, Trash2, X } from 'lucide
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F, NAVY } from '../theme';
 import { Glow } from './brand';
-import { Button, Divider, IconCircle, Sheet, Spring, T, inputStyle, tap, thud } from './kit';
+import { Data, useStore } from '../store';
+import { BackButton, Button, Divider, IconCircle, Sheet, Spring, T, inputStyle, tap, thud } from './kit';
 
 /* ---------- Scaffold ---------- */
 // Every screen: light background with a soft glow in the top-right corner.
@@ -26,15 +27,7 @@ export function Scaffold({ children, scroll = true, pad = 20, edges = ['top'] as
 
 /* ---------- Header ---------- */
 // One header for every screen. The back button is always a 40 px white circle with a border.
-export function BackBtn({ onPress, close, dark }: { onPress: () => void; close?: boolean; dark?: boolean }) {
-  const Icon = close ? X : ChevronLeft;
-  return (
-    <Spring onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={close ? 'Close' : 'Back'} hitSlop={8} scaleTo={0.9}
-      style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.14)' : C.surface, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.2)' : C.border }}>
-      <Icon size={20} color={dark ? '#fff' : C.ink} strokeWidth={2.4} style={!close ? { marginLeft: -2 } : undefined} />
-    </Spring>
-  );
-}
+export const BackBtn = BackButton;
 
 export function AppBar({ title, sub, onBack, close, right, large, dark }: { title: string; sub?: string; onBack?: () => void; close?: boolean; right?: React.ReactNode; large?: boolean; dark?: boolean }) {
   const fg = dark ? '#fff' : C.ink;
@@ -63,48 +56,58 @@ export function AppBar({ title, sub, onBack, close, right, large, dark }: { titl
 }
 
 /* ---------- Collapsing (sliver) header ---------- */
-// A navy header joined to the main card, edge to edge. As you scroll, the card drifts up slower than the page
-// and fades, and a compact bar with the title and one figure slides in at the top.
-export function SliverScreen({ top, hero, collapsedTitle, collapsedRight, children, heroPad = 20 }: {
-  top: React.ReactNode; hero: React.ReactNode; collapsedTitle: string; collapsedRight?: React.ReactNode; children: React.ReactNode; heroPad?: number;
+// A navy header joined to the top edge and to the main card, edge to edge. As the page scrolls the whole header
+// slides up behind its own top row, which stays pinned; the hero drifts up slower and fades, and the pinned row
+// swaps its greeting for one key figure. Letting go half-way snaps it fully open or fully shut.
+const BAR = 60;
+export function SliverScreen({ expanded, collapsed, left, right, hero, children, overlay }: {
+  expanded: React.ReactNode; collapsed: React.ReactNode; left?: React.ReactNode; right?: React.ReactNode; hero: React.ReactNode; children: React.ReactNode; overlay?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const y = useRef(new Animated.Value(0)).current;
-  const [h, setH] = useState(320);
-  const barH = insets.top + 56;
-  const fadeStart = Math.max(1, h - barH - 80);
+  const ref = useRef<any>(null);
+  const [H, setH] = useState(0);
+  const D = Math.max(1, H - insets.top - BAR - 6);
+  const clamp = 'clamp' as const;
+  const snap = (off: number) => { if (off > 2 && off < D - 2) ref.current?.scrollTo({ y: off < D * 0.45 ? 0 : D, animated: true }); };
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
-      <Glow top={h - 120} right={-200} opacity={0.14} />
-      <Animated.ScrollView scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 }}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}>
-        <View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ overflow: 'hidden', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
-          <LinearGradient colors={[NAVY[700], NAVY[900]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top, paddingHorizontal: heroPad, paddingBottom: 22 }}>
-            <Glow size={360} color="#8FA4FF" opacity={0.32} top={-160} right={-140} />
-            {top}
-            <Animated.View style={{
-              opacity: y.interpolate({ inputRange: [0, fadeStart], outputRange: [1, 0.15], extrapolate: 'clamp' }),
-              transform: [
-                { translateY: y.interpolate({ inputRange: [-200, 0, h], outputRange: [-40, 0, h * 0.4], extrapolate: 'clamp' }) },
-                { scale: y.interpolate({ inputRange: [-200, 0, h], outputRange: [1.06, 1, 0.94], extrapolate: 'clamp' }) },
-              ],
-            }}>
-              {hero}
-            </Animated.View>
-          </LinearGradient>
-        </View>
+      <Glow top={H - 60} right={-220} opacity={0.12} />
+      <Animated.ScrollView ref={ref} scrollEventThrottle={16} showsVerticalScrollIndicator={false} style={{ opacity: H ? 1 : 0 }}
+        contentContainerStyle={{ paddingTop: H + 4, paddingBottom: 48 }}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
+        onScrollEndDrag={(e) => { const v = e.nativeEvent.velocity?.y ?? 0; if (Math.abs(v) < 0.3) snap(e.nativeEvent.contentOffset.y); }}
+        onMomentumScrollEnd={(e) => snap(e.nativeEvent.contentOffset.y)}>
         {children}
       </Animated.ScrollView>
-      <Animated.View pointerEvents="box-none" style={{
-        position: 'absolute', left: 0, right: 0, top: 0, height: barH, paddingTop: insets.top, backgroundColor: NAVY[800],
-        opacity: y.interpolate({ inputRange: [fadeStart, fadeStart + 50], outputRange: [0, 1], extrapolate: 'clamp' }),
-        transform: [{ translateY: y.interpolate({ inputRange: [fadeStart, fadeStart + 50], outputRange: [-10, 0], extrapolate: 'clamp' }) }],
-      }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 }}>
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.bold, fontSize: 16, color: '#fff' }}>{collapsedTitle}</Text>
-          {collapsedRight}
-        </View>
+
+      <Animated.View onLayout={(e) => { const h = e.nativeEvent.layout.height; if (Math.abs(h - H) > 1) setH(h); }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden',
+          transform: [{ translateY: y.interpolate({ inputRange: [0, D], outputRange: [0, -D], extrapolate: clamp }) }] }}>
+        <LinearGradient colors={[NAVY[700], NAVY[900]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top, paddingBottom: 22 }}>
+          <Glow size={380} color="#8FA4FF" opacity={0.34} top={-170} right={-150} />
+          <Animated.View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 10, zIndex: 2,
+            transform: [{ translateY: y.interpolate({ inputRange: [0, D], outputRange: [0, D], extrapolate: clamp }) }] }}>
+            {left}
+            <View style={{ flex: 1, minWidth: 0, height: BAR, justifyContent: 'center' }}>
+              <Animated.View style={{ opacity: y.interpolate({ inputRange: [D * 0.25, D * 0.55], outputRange: [1, 0], extrapolate: clamp }),
+                transform: [{ translateY: y.interpolate({ inputRange: [D * 0.25, D * 0.55], outputRange: [0, -8], extrapolate: clamp }) }] }}>{expanded}</Animated.View>
+              <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, opacity: y.interpolate({ inputRange: [D * 0.6, D * 0.95], outputRange: [0, 1], extrapolate: clamp }),
+                transform: [{ translateY: y.interpolate({ inputRange: [D * 0.6, D * 0.95], outputRange: [10, 0], extrapolate: clamp }) }] }}>{collapsed}</Animated.View>
+            </View>
+            {right}
+          </Animated.View>
+          <Animated.View style={{ paddingHorizontal: 20,
+            opacity: y.interpolate({ inputRange: [0, D * 0.6], outputRange: [1, 0], extrapolate: clamp }),
+            transform: [
+              { translateY: y.interpolate({ inputRange: [0, D], outputRange: [0, D * 0.4], extrapolate: clamp }) },
+              { scale: y.interpolate({ inputRange: [0, D], outputRange: [1, 0.94], extrapolate: clamp }) },
+            ] }}>
+            {hero}
+          </Animated.View>
+        </LinearGradient>
       </Animated.View>
+      {overlay}
     </View>
   );
 }
@@ -259,7 +262,7 @@ export function DateSheet({ visible, onClose, value, onSave, title = 'Date of bi
 
 /* ---------- Swipe to delete ---------- */
 // Swipe a row left to show Delete; swipe all the way to delete straight away.
-export function SwipeRow({ children, onDelete, label = 'Delete' }: { children: React.ReactNode; onDelete: () => void; label?: string }) {
+export function SwipeRow({ children, onDelete, label = 'Delete', style }: { children: React.ReactNode; onDelete: () => void; label?: string; style?: any }) {
   const x = useRef(new Animated.Value(0)).current;
   const [w, setW] = useState(360);
   const open = useRef(false);
@@ -284,7 +287,7 @@ export function SwipeRow({ children, onDelete, label = 'Delete' }: { children: R
     onPanResponderTerminate: () => snap(0),
   })).current;
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ overflow: 'hidden' }}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ overflow: 'hidden' }, style]}>
       <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, left: 0, backgroundColor: C.down, alignItems: 'flex-end', justifyContent: 'center' }}>
         <Pressable onPress={kill} accessibilityRole="button" accessibilityLabel={label} style={{ width: 88, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
           <Trash2 size={18} color="#fff" strokeWidth={2.3} />
@@ -360,4 +363,16 @@ export function ConfirmSheet({ visible, onClose, title, sub, confirm = 'Delete',
       </View>
     </Sheet>
   );
+}
+
+/* ---------- Undo ---------- */
+// Run a change, then offer Undo for four seconds. Undo puts back everything as it was just before.
+export function useUndo() {
+  const s = useStore();
+  const [bar, setBar] = useState<{ text: string; snap: Data; n: number } | null>(null);
+  const node = (
+    <Snackbar visible={!!bar} text={bar?.text ?? ''} action="Undo" onAction={() => { if (bar) s.restore(bar.snap); }} onHide={() => setBar(null)} />
+  );
+  const undoable = (text: string, run: () => void) => { const snap = s.snapshot(); run(); setBar({ text, snap, n: Date.now() }); };
+  return { undoable, node };
 }

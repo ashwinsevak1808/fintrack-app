@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { ArrowRight, CalendarCheck, Plus, SlidersHorizontal } from 'lucide-react-native';
+import { CalendarCheck, PieChart, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { C, F, card } from '../theme';
 
 const SHADES = ['#1F2D66', '#5B6FB4', '#A3B1DE', '#3A4E93', '#7E90CC', '#C5CFEC', '#545C78'];
@@ -8,7 +8,8 @@ import { monthPlan, potBalance } from '../lib/calc';
 import { addMonths, monthKey, monthName, todayISO } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
-import { Amt, Button, Card, Divider, IconBtn, IconCircle, Pill, Rise, Screen, Section, SplitBar, T, TitleBar, tap, useRupees } from '../ui/kit';
+import { Amt, Button, Card, Divider, Empty, IconBtn, IconCircle, Pill, Rise, Screen, Section, SplitBar, T, TitleBar, tap, useRupees } from '../ui/kit';
+import { SwipeRow, useUndo } from '../ui/ds';
 import { AllocItem, KIND_LABEL, MonthFilter } from '../ui/parts';
 
 export function PlanScreen({ navigation }: any) {
@@ -18,12 +19,24 @@ export function PlanScreen({ navigation }: any) {
   const pots = s.allocs.filter((a) => a.kind !== 'spend' && !a.archived);
   const leftover = plan.spendRows.reduce((x, r) => x + Math.max(0, r.left), 0);
   const past = s.month < monthKey(todayISO());
+  const { undoable, node: undoBar } = useUndo();
+  const del = (id: string, name: string) => undoable(`Deleted ${name}`, () => s.removeAlloc(id));
   const swept = s.sweeps.filter((x) => x.month === s.month).reduce((a, x) => a + x.amount, 0);
 
   return (
-    <Screen>
-      <TitleBar title="Allocations" sub="Your money plan" right={<IconBtn Icon={Plus} label="New allocation" onPress={() => navigation.navigate('EditAlloc')} />} />
-      <MonthFilter onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
+    <Screen overlay={undoBar}>
+      <TitleBar title="Allocations" sub="Your money plan" right={
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
+          <IconBtn Icon={Plus} label="New allocation" onPress={() => navigation.navigate('EditAlloc')} />
+        </View>} />
+
+      {s.allocs.filter((a) => !a.archived).length === 0 ? (
+        <Card style={{ marginTop: 6 }}>
+          <Empty Icon={PieChart} title="No allocations yet" sub="Split your income into pots, like Family, Rent, Savings or Investments. Each month every pot gets its share."
+            action="Create allocation" onAction={() => navigation.navigate('EditAlloc')} />
+        </Card>
+      ) : <>
 
       <Rise>
         <Card style={{ marginTop: 14 }} pad={18}>
@@ -52,7 +65,7 @@ export function PlanScreen({ navigation }: any) {
         </Card>
       </Rise>
 
-      <Section title="Savings & investments" />
+      {pots.length > 0 && <Section title="Savings & investments" />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {pots.map((a) => {
           const Icon = iconOf(a.icon);
@@ -68,12 +81,19 @@ export function PlanScreen({ navigation }: any) {
         })}
       </View>
 
-      <Section title={`Spending · ${monthName(s.month)}`} />
-      <Card pad={0} style={{ paddingHorizontal: 16 }}>
-        {plan.spendRows.map((r, i) => (
-          <View key={r.a.id}>{i > 0 && <Divider inset={50} />}<AllocItem r={r} onPress={() => navigation.navigate('Allocation', { id: r.a.id })} /></View>
-        ))}
-      </Card>
+      {plan.spendRows.length > 0 && <Section title={`Spending · ${monthName(s.month)}`} />}
+      {plan.spendRows.length > 0 && (
+        <Card pad={0} style={{ overflow: 'hidden' }}>
+          {plan.spendRows.map((r, i) => (
+            <View key={r.a.id}>
+              {i > 0 && <Divider inset={66} />}
+              <SwipeRow onDelete={() => del(r.a.id, r.a.name)}>
+                <View style={{ paddingHorizontal: 16 }}><AllocItem r={r} onPress={() => navigation.navigate('Allocation', { id: r.a.id })} /></View>
+              </SwipeRow>
+            </View>
+          ))}
+        </Card>
+      )}
       {plan.unallocatedSpend > 0 && (
         <View style={[{ marginTop: 12, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warnBg }]}>
           <Pill text="Heads up" tone="warn" />
@@ -81,12 +101,8 @@ export function PlanScreen({ navigation }: any) {
         </View>
       )}
 
-      <Pressable onPress={() => { tap(); navigation.navigate('EditAlloc'); }}
-        style={({ pressed }) => [{ marginTop: 12, height: 52, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9D0E0', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-        <Plus size={18} color={C.ink} strokeWidth={2.4} />
-        <Text style={{ fontFamily: F.semi, fontSize: 14, color: C.ink }}>Create allocation</Text>
-        <ArrowRight size={16} color={C.ink3} />
-      </Pressable>
+      <Button title="Create allocation" kind="tonal" size="md" Icon={Plus} style={{ marginTop: 12 }} onPress={() => navigation.navigate('EditAlloc')} />
+      </>}
     </Screen>
   );
 }

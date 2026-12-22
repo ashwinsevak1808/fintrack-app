@@ -8,11 +8,11 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Allocation, BankCard, CardTheme, CatId, Tx } from '../types';
 import { CATS } from '../data/seed';
 import { C, F, PALETTE, shadow } from '../theme';
-import { compact, fmtDay, fyLabel, monthKey, monthLabel, monthShort, todayISO } from '../lib/format';
+import { compact, fmtDay, fyLabel, monthKey, monthLabel, monthShort, monthShortYear, todayISO } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { AllocRow } from '../lib/calc';
 import { useStore } from '../store';
-import { NetworkMark } from './brand';
+import { BankMark, NetworkMark } from './brand';
 import { Amt, Avatar, Bar, Button, Chip, DropPill, IconCircle, Sheet, T, tap, useRupees } from './kit';
 
 export const CAT_ICON: Record<CatId, LucideIcon> = {
@@ -60,12 +60,12 @@ export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
 
 // Month filter: a pill that opens a sheet with years and months. Only past and current months,
 // and only months with a record can be opened; the rest can be started from here.
-export function MonthFilter({ onStart, dark }: { onStart: (month: string) => void; dark?: boolean }) {
+export function MonthFilter({ onStart, dark, short }: { onStart: (month: string) => void; dark?: boolean; short?: boolean }) {
   const { month } = useStore();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <DropPill label={monthLabel(month)} Icon={CalendarDays} onPress={() => setOpen(true)} dark={dark} />
+      <DropPill label={short ? monthShortYear(month) : monthLabel(month)} Icon={CalendarDays} onPress={() => setOpen(true)} dark={dark} />
       <MonthSheet visible={open} onClose={() => setOpen(false)} onStart={(m) => { setOpen(false); onStart(m); }} />
     </>
   );
@@ -251,11 +251,14 @@ export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; hei
       <View style={{ position: 'absolute', width: 320, height: 320, borderRadius: 160, right: -150, bottom: -190, borderWidth: 40, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.05)' }} />
       <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -110, bottom: -120, borderWidth: 26, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.04)' }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontFamily: F.bold, fontSize: 17, color: fg, letterSpacing: -0.2 }} numberOfLines={1}>{c.bank || 'Your bank'}</Text>
-          <Text style={{ fontFamily: F.semi, fontSize: 11, color: dim, marginTop: 2, letterSpacing: 0.8 }}>{c.kind.toUpperCase()}</Text>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {c.bank ? <BankMark name={c.bank} size={34} /> : null}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 16, color: fg, letterSpacing: -0.2 }} numberOfLines={1}>{c.bank || 'Your bank'}</Text>
+            <Text style={{ fontFamily: F.semi, fontSize: 10.5, color: dim, marginTop: 1, letterSpacing: 1 }}>{c.kind.toUpperCase()} CARD</Text>
+          </View>
         </View>
-        <NetworkMark network={c.network} height={22} light={dark} />
+        <NetworkMark network={c.network} height={c.network.toLowerCase().startsWith('master') ? 30 : 26} light={dark} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <LinearGradient colors={['#E9D7A6', '#C3A764']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 30, borderRadius: 7 }}>
@@ -275,8 +278,8 @@ export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; hei
             <Text style={{ fontFamily: F.semi, fontSize: 9.5, color: dim, letterSpacing: 0.8 }}>CARD HOLDER</Text>
             <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: fg, marginTop: 2, letterSpacing: 0.3 }} numberOfLines={1}>{(c.holder || profile.name || 'Card holder').toUpperCase()}</Text>
           </View>
-          <View>
-            <Text style={{ fontFamily: F.semi, fontSize: 9.5, color: dim, letterSpacing: 0.8 }}>EXPIRES</Text>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ fontFamily: F.semi, fontSize: 9.5, color: dim, letterSpacing: 0.8 }}>VALID TILL</Text>
             <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: fg, marginTop: 2 }}>{c.expiry || '— / —'}</Text>
           </View>
         </View>

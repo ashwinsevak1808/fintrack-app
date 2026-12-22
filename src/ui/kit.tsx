@@ -11,6 +11,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { C, F, shadow } from '../theme';
 import { inr } from '../lib/format';
 import { useStore } from '../store';
+import { Glow } from './brand';
 
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 export const thud = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
@@ -179,7 +180,7 @@ export function IconBtn({ Icon, onPress, label, size = 40, tone = 'light', dot }
   const fg = tone === 'dark' ? '#fff' : C.ink;
   return (
     <Spring accessibilityLabel={label} accessibilityRole="button" onPress={() => { tap(); onPress?.(); }} hitSlop={6} scaleTo={0.9}
-      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, tone === 'light' && shadow]}>
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon size={size * 0.46} color={fg} strokeWidth={2.1} />
       {dot && <View style={{ position: 'absolute', top: size * 0.22, right: size * 0.24, width: 7, height: 7, borderRadius: 4, backgroundColor: C.down, borderWidth: 1.5, borderColor: '#fff' }} />}
     </Spring>
@@ -191,10 +192,11 @@ export function Button({ title, onPress, kind = 'primary', size = 'lg', Icon, st
 }) {
   const h = size === 'lg' ? 48 : size === 'md' ? 40 : 32;
   const accent = color ?? C.navy;
-  // primary: solid accent. tonal: soft navy. outline: white with a clear navy border. danger: white with a red border and red text.
-  const bg = kind === 'primary' ? accent : kind === 'tonal' ? '#E6EAF5' : kind === 'ghost' ? 'transparent' : '#fff';
+  // Flat fills only: no borders, no shadows.
+  // primary: solid accent. tonal / outline: soft navy fill. danger: soft red fill. ghost: text only.
+  const bg = kind === 'primary' ? accent : kind === 'tonal' || kind === 'outline' ? '#E9EDF7' : kind === 'danger' ? C.downBg : kind === 'ghost' ? 'transparent' : '#fff';
   const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? C.down : accent;
-  const border = kind === 'outline' ? { borderWidth: 1.5, borderColor: '#B9C3DE' } : kind === 'danger' ? { borderWidth: 1.5, borderColor: C.down } : null;
+  const border = null;
   return (
     <Spring disabled={disabled} accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress?.(); }} scaleTo={0.97}
       style={[{ height: h, borderRadius: size === 'sm' ? 10 : 14, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
@@ -285,22 +287,42 @@ export function Ring({ pct, size = 64, stroke = 7, color = C.navy, track = C.mis
 }
 
 /* ---------- Layout ---------- */
-export function Screen({ children, scroll = true, pad = 20 }: { children: React.ReactNode; scroll?: boolean; pad?: number }) {
+// Every screen: light background, a soft glow in the top-right corner.
+export function Screen({ children, scroll = true, pad = 20, overlay }: { children: React.ReactNode; scroll?: boolean; pad?: number; overlay?: React.ReactNode }) {
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      {scroll
-        ? <ScrollView contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-        : <View style={{ flex: 1 }}>{children}</View>}
-    </SafeAreaView>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+      <Glow />
+      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+        {scroll
+          ? <ScrollView contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          : <View style={{ flex: 1 }}>{children}</View>}
+      </SafeAreaView>
+      {overlay}
+    </View>
   );
 }
 
-export function Header({ title, onBack, close, right }: { title: string; onBack?: () => void; close?: boolean; right?: React.ReactNode }) {
+// The round back (or close) button used by every header.
+export function BackButton({ onPress, close, dark }: { onPress: () => void; close?: boolean; dark?: boolean }) {
+  const Icon = close ? X : ChevronLeft;
   return (
-    <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      {onBack ? <IconBtn Icon={close ? X : ChevronLeft} label={close ? 'Close' : 'Back'} onPress={onBack} /> : <View style={{ width: 40 }} />}
-      <T v="h2">{title}</T>
-      {right ?? <View style={{ width: 40 }} />}
+    <Spring onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={close ? 'Close' : 'Back'} hitSlop={8} scaleTo={0.9}
+      style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.14)' : C.surface }}>
+      <Icon size={20} color={dark ? '#fff' : C.ink} strokeWidth={2.4} style={!close ? { marginLeft: -2 } : undefined} />
+    </Spring>
+  );
+}
+
+// One header for every screen: round back button, title on the left, actions on the right.
+export function Header({ title, sub, onBack, close, right }: { title: string; sub?: string; onBack?: () => void; close?: boolean; right?: React.ReactNode }) {
+  return (
+    <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {onBack ? <BackButton onPress={onBack} close={close} /> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 18, letterSpacing: -0.3, color: C.ink }}>{title}</Text>
+        {sub ? <Text numberOfLines={1} style={{ fontFamily: F.med, fontSize: 12, color: C.ink3, marginTop: 1 }}>{sub}</Text> : null}
+      </View>
+      {right ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{right}</View> : null}
     </View>
   );
 }
@@ -509,7 +531,7 @@ export function DropPill({ label, onPress, dark, Icon }: { label: string; onPres
     <View style={{ alignSelf: 'flex-start' }}>
       <Spring accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} scaleTo={0.95}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: Icon ? 11 : 14, paddingRight: 10, borderRadius: 17,
-          backgroundColor: dark ? 'rgba(255,255,255,0.14)' : C.surface, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.18)' : '#DDE2EC' }}>
+          backgroundColor: dark ? 'rgba(255,255,255,0.14)' : C.surface }}>
         {Icon && <Icon size={14} color={dark ? '#fff' : C.navy} strokeWidth={2.4} />}
         <Text style={{ fontFamily: F.bold, fontSize: 13, color: dark ? '#fff' : C.ink }}>{label}</Text>
         <ChevronDown size={15} color={dark ? 'rgba(255,255,255,0.8)' : C.ink2} strokeWidth={2.4} />
@@ -521,8 +543,7 @@ export function DropPill({ label, onPress, dark, Icon }: { label: string; onPres
 export function FilterBtn({ count, onPress }: { count: number; onPress: () => void }) {
   return (
     <Spring accessibilityRole="button" accessibilityLabel={count ? `Filters, ${count} on` : 'Filters'} onPress={() => { tap(); onPress(); }} scaleTo={0.9}
-      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: count ? C.navy : C.surface, borderWidth: count ? 0 : 1, borderColor: C.border,
-        alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: count ? C.navy : C.surface, alignItems: 'center', justifyContent: 'center' }}>
       <SlidersHorizontal size={17} color={count ? '#fff' : C.ink} strokeWidth={2.3} />
       {count ? (
         <View style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.down, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>

@@ -6,7 +6,7 @@ import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/b
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { House, PieChart, Plus, ReceiptText, WalletCards } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { C, F, float } from './theme';
+import { C, F } from './theme';
 import { tap } from './ui/kit';
 import { useStore } from './store';
 import { syncSchedule } from './lib/notify';
@@ -29,7 +29,6 @@ import { AddCardScreen } from './screens/AddCardScreen';
 import { AddEntryScreen } from './screens/AddEntryScreen';
 import { LendingScreen } from './screens/LendingScreen';
 import { ImportScreen } from './screens/ImportScreen';
-import { DesignSystemScreen } from './screens/DesignSystemScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -95,7 +94,6 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
         <Pressable accessibilityRole="button" accessibilityLabel="New entry" onPressIn={() => press(1)} onPressOut={() => press(0)}
           onPress={() => { tap(); navigation.getParent()?.navigate('Add'); }} style={{ marginTop: -20 }}>
           <Animated.View style={[{ width: 58, height: 58, borderRadius: 29, borderWidth: 4, borderColor: C.surface, alignItems: 'center', justifyContent: 'center', backgroundColor: C.navy },
-            float, { shadowColor: C.navy, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
             { transform: [{ scale: plus.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }) }, { rotate: plus.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }]}>
             <Plus size={24} color="#fff" strokeWidth={2.6} />
           </Animated.View>
@@ -144,7 +142,6 @@ export function AppNavigator() {
         <Stack.Screen name="Insights" component={InsightsScreen} />
         <Stack.Screen name="Lending" component={LendingScreen} />
         <Stack.Screen name="Import" component={ImportScreen} />
-        <Stack.Screen name="DesignSystem" component={DesignSystemScreen} />
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} options={sheet} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />

@@ -9,6 +9,7 @@ import { LockCtx } from './src/lock';
 import { LockScreen } from './src/screens/LockScreen';
 import { AppNavigator } from './src/navigation';
 import { C } from './src/theme';
+import { Splash } from './src/ui/Splash';
 
 const RELOCK_AFTER_MS = 60_000;
 
@@ -37,15 +38,18 @@ function Gate() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
+  const [splash, setSplash] = useState(true);
+  const fontsReady = fontsLoaded || !!fontError;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      {fontsLoaded ? (
+      <StatusBar style={splash ? 'light' : 'dark'} />
+      {fontsReady ? (
         <StoreProvider>
           <Gate />
         </StoreProvider>
       ) : <View style={{ flex: 1, backgroundColor: C.bg }} />}
+      {splash && <Splash ready={fontsReady} onDone={() => setSplash(false)} />}
     </SafeAreaProvider>
   );
 }

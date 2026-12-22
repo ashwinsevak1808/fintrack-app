@@ -1,16 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Allocation, BankAccount, BankCard, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem } from './types';
-import {
-  DEFAULT_NOTIF, DEFAULT_PROFILE, SEED_ACCOUNTS, SEED_ALLOCS, SEED_CARDS, SEED_INVEST, SEED_MONTHS, SEED_PLANS, SEED_TX,
-} from './data/seed';
+import { DEFAULT_NOTIF, DEFAULT_PROFILE } from './data/seed';
 import { monthKey, todayISO, uid } from './lib/format';
 import { secureDel, secureSet, vaultKey } from './lib/secure';
 
 const KEY = 'fintrack:v2';
 const OLD_KEY = 'fintrack:v1';
 
-interface Data {
+export interface Data {
   tx: Tx[];
   loans: Loan[];
   cards: BankCard[];
@@ -31,17 +29,21 @@ interface Data {
   dismissed: string[];
 }
 
-const SEED: Data = {
-  tx: SEED_TX, loans: [], cards: SEED_CARDS, vault: [], allocs: SEED_ALLOCS, plans: SEED_PLANS,
-  sweeps: [], closed: [], months: SEED_MONTHS, accounts: SEED_ACCOUNTS, openings: {}, ids: [], investments: SEED_INVEST,
+const thisMonth = () => monthKey(todayISO());
+
+// Everything a new install (or a cleared one) starts with: nothing but this month's empty record.
+const EMPTY = (): Data => ({
+  tx: [], loans: [], cards: [], vault: [], allocs: [], plans: {},
+  sweeps: [], closed: [], months: [thisMonth()], accounts: [], openings: {}, ids: [], investments: [],
   profile: DEFAULT_PROFILE, notif: DEFAULT_NOTIF, recent: [], bio: true, dismissed: [],
-};
+});
+const SEED = EMPTY();
 
 // Version 1 had fixed buckets. Map them onto the matching allocations and keep everything else.
 function migrateV1(raw: any): Data {
   const map: Record<string, string> = { family: 'family', personal: 'personal', biz: 'business', rest: 'rest' };
   const tx: Tx[] = (raw.tx ?? []).map(({ bucket, ...t }: any) => ({ ...t, alloc: bucket ? map[bucket] : undefined }));
-  const cards: BankCard[] = (raw.cards ?? SEED_CARDS).map((c: any) => ({
+  const cards: BankCard[] = (raw.cards ?? []).map((c: any) => ({
     id: c.id, bank: c.bank, kind: 'Debit', network: c.network ?? '', last4: c.last4 ?? '', expiry: c.expiry ?? '', holder: '',
     theme: c.tone === 'navy' ? 'sky' : c.tone === 'silver' ? 'black' : c.theme ?? 'navy',
   }));
@@ -52,6 +54,7 @@ function migrateV1(raw: any): Data {
 function fill(saved: any): Data {
   const d: Data = { ...SEED, ...saved, profile: { ...DEFAULT_PROFILE, ...saved.profile }, notif: { ...DEFAULT_NOTIF, ...saved.notif } };
   if (!saved.months) d.months = [...new Set([...d.tx.map((t) => monthKey(t.date)), ...Object.keys(d.plans)])].sort();
+  if (!d.months.length) d.months = [thisMonth()];
   return d;
 }
 
@@ -100,7 +103,11 @@ interface Store extends Data {
   removeVault: (id: string) => Promise<void>;
   setBio: (on: boolean) => void;
   dismiss: (key: string) => void;
-  resetToSheet: () => void;
+  removeAlloc: (id: string) => void;
+  removeAccount: (id: string) => void;
+  snapshot: () => Data;
+  restore: (d: Data) => void;
+  clearAll: () => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -112,7 +119,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>(SEED);
   const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [month, setMonth] = useState(latest(SEED_MONTHS));
+  const [month, setMonth] = useState(thisMonth());
 
   useEffect(() => {
     (async () => {
@@ -212,12 +219,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     setBio: (on) => update((d) => ({ ...d, bio: on })),
     dismiss: (key) => update((d) => ({ ...d, dismissed: [...d.dismissed, key] })),
-    resetToSheet: () => {
-      update((d) => ({
-        ...d, tx: SEED_TX, loans: [], allocs: SEED_ALLOCS, plans: SEED_PLANS, sweeps: [], closed: [], dismissed: [],
-        months: SEED_MONTHS, accounts: SEED_ACCOUNTS, openings: {}, investments: SEED_INVEST,
-      }));
-      setMonth(latest(SEED_MONTHS));
+    removeAlloc: (id) => update((d) => {
+      // Entries stay in Activity; they just stop belonging to the allocation.
+      const plans: Data['plans'] = {};
+      for (const [m, p] of Object.entries(d.plans)) { const { [id]: _, ...rest } = p; plans[m] = rest; }
+      return {
+        ...d, plans, allocs: d.allocs.filter((a) => a.id !== id),
+        tx: d.tx.map((t) => (t.alloc === id ? { ...t, alloc: undefined } : t)),
+        sweeps: d.sweeps.filter((x) => x.from !== id && x.to !== id),
+      };
+    }),
+    removeAccount: (id) => update((d) => ({
+      ...d, accounts: d.accounts.filter((a) => a.id !== id), tx: d.tx.filter((t) => t.account !== id && t.toAccount !== id),
+      ids: d.ids.map((x) => (x.account === id ? { ...x, account: undefined } : x)),
+    })),
+    snapshot: () => data,
+    restore: (snap) => update(() => snap),
+    clearAll: async () => {
+      await Promise.all(data.vault.map((v) => secureDel(vaultKey(v.id)).catch(() => {})));
+      update((d) => ({ ...EMPTY(), profile: d.profile, notif: d.notif, bio: d.bio }));
+      setMonth(thisMonth());
     },
   }), [data, ready, hidden, month, update]);
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Check } from 'lucide-react-native';
+import { Archive, Check, Trash2 } from 'lucide-react-native';
 import { Allocation, AllocKind } from '../types';
 import { C, COLOR_KEYS, ColorKey, PALETTE } from '../theme';
 import { monthKey, todayISO, uid } from '../lib/format';
@@ -9,6 +9,7 @@ import { ICONS, ICON_KEYS } from '../lib/icons';
 import { useStore } from '../store';
 import { Button, Field, Header, Choice, Sheet, T, tap } from '../ui/kit';
 import { AllocListRow } from '../ui/parts';
+import { Glow } from '../ui/brand';
 
 export function EditAllocScreen({ navigation, route }: any) {
   const s = useStore();
@@ -18,7 +19,8 @@ export function EditAllocScreen({ navigation, route }: any) {
   const [amount, setAmount] = useState(existing ? String(existing.monthly || '') : '');
   const [color, setColor] = useState<ColorKey>(existing?.color ?? COLOR_KEYS[s.allocs.length % COLOR_KEYS.length]);
   const [icon, setIcon] = useState(existing?.icon ?? 'wallet');
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'archive' | 'delete' | null>(null);
+  const used = existing ? s.tx.filter((t) => t.alloc === existing.id).length : 0;
 
   const monthly = Number(amount || 0);
   const draft: Allocation = {
@@ -34,7 +36,9 @@ export function EditAllocScreen({ navigation, route }: any) {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title={existing ? 'Edit allocation' : 'New allocation'} onBack={() => navigation.goBack()} close />
       </View>
@@ -73,7 +77,7 @@ export function EditAllocScreen({ navigation, route }: any) {
               const on = k === icon;
               return (
                 <Pressable key={k} onPress={() => { tap(); setIcon(k); }} accessibilityLabel={k} accessibilityState={{ selected: on }}
-                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, borderWidth: on ? 0 : 1, borderColor: C.border, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
                   <Icon size={21} color={on ? '#fff' : C.ink2} strokeWidth={2} />
                 </Pressable>
               );
@@ -82,21 +86,31 @@ export function EditAllocScreen({ navigation, route }: any) {
         </View>
 
         {existing && (
-          <Button title="Archive allocation" kind="danger" size="md" Icon={Archive} onPress={() => setConfirm(true)} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Archive" kind="tonal" size="md" Icon={Archive} style={{ flex: 1 }} onPress={() => setConfirm('archive')} />
+            <Button title="Delete" kind="danger" size="md" Icon={Trash2} style={{ flex: 1 }} onPress={() => setConfirm('delete')} />
+          </View>
         )}
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.surface }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={existing ? 'Save changes' : 'Create allocation'} disabled={!name.trim()} onPress={save} />
       </View>
 
-      <Sheet visible={confirm} onClose={() => setConfirm(false)}>
-        <T v="h2">Archive {existing?.name}?</T>
-        <T v="label" style={{ marginTop: 6 }}>It stops getting money from next month. Past entries and months keep it.</T>
+      <Sheet visible={!!confirm} onClose={() => setConfirm(null)}>
+        <T v="h2">{confirm === 'delete' ? 'Delete' : 'Archive'} {existing?.name}?</T>
+        <T v="label" style={{ marginTop: 6 }}>
+          {confirm === 'delete'
+            ? `It is removed from every month's plan.${used ? ` Its ${used} ${used === 1 ? 'entry stays' : 'entries stay'}, without an allocation.` : ''} This can't be undone.`
+            : 'It stops getting money from next month. Past entries and months keep it.'}
+        </T>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-          <Button title="Cancel" kind="outline" style={{ flex: 1 }} onPress={() => setConfirm(false)} />
-          <Button title="Archive" style={{ flex: 1 }} onPress={() => { setConfirm(false); s.archiveAlloc(existing!.id); navigation.navigate('Tabs'); }} />
+          <Button title="Cancel" kind="tonal" style={{ flex: 1 }} onPress={() => setConfirm(null)} />
+          {confirm === 'delete'
+            ? <Button title="Delete" Icon={Trash2} color={C.down} style={{ flex: 1 }} onPress={() => { setConfirm(null); s.removeAlloc(existing!.id); navigation.navigate('Tabs'); }} />
+            : <Button title="Archive" style={{ flex: 1 }} onPress={() => { setConfirm(null); s.archiveAlloc(existing!.id); navigation.navigate('Tabs'); }} />}
         </View>
       </Sheet>
     </SafeAreaView>
+    </View>
   );
 }

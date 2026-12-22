@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowDownWideNarrow, Pencil, Receipt, Search, Trash2 } from 'lucide-react-native';
+import { ArrowDownWideNarrow, ArrowLeftRight, CalendarDays, FileText, Landmark, Pencil, Receipt, Search, Tag, Trash2, User, X } from 'lucide-react-native';
 import { CatId, Tx } from '../types';
 import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
-import { C, F, shadow } from '../theme';
+import { C, F, NAVY, shadow } from '../theme';
 import { byDateDesc } from '../lib/calc';
 import { fmtDay, fyLabel, fyStartYear, addMonths, monthKey, monthLabel, relDay } from '../lib/format';
 import { useStore } from '../store';
-import { Amt, Button, Chip, Divider, Empty, Field, FilterBtn, IconBtn, Label, Sheet, T, TitleBar, UnderlineTabs, useRupees } from '../ui/kit';
-import { CAT_ICON, TxRow } from '../ui/parts';
+import { Amt, Button, Chip, Divider, Empty, Field, FilterBtn, IconBtn, IconCircle, Label, Sheet, T, TitleBar, UnderlineTabs, useRupees } from '../ui/kit';
+import { BankMark, Glow } from '../ui/brand';
+import { DetailRow, SwipeRow, useUndo } from '../ui/ds';
+import { CAT_ICON, MonthFilter, TxRow } from '../ui/parts';
 
 type Tab = 'all' | 'out' | 'in' | 'transfer';
 type Period = 'month' | '3m' | 'fy' | 'all';
@@ -29,7 +31,7 @@ export function ActivityScreen({ navigation, route }: any) {
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState<string>('');
   const [open, setOpen] = useState<Tx | null>(null);
-  const [confirm, setConfirm] = useState(false);
+  const { undoable, node: undoBar } = useUndo();
 
   // Links from other screens: open an entry, search text, sort, or an allocation.
   useEffect(() => {
@@ -92,7 +94,8 @@ export function ActivityScreen({ navigation, route }: any) {
   const header = (
     <View>
       <TitleBar title="Activity" sub={periodLabel[f.period]} right={
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
           <IconBtn Icon={Search} label="Search" onPress={() => navigation.navigate('Search')} />
           <FilterBtn count={activeCount} onPress={() => { setDraft(f); setSheet(true); }} />
         </View>
@@ -124,7 +127,9 @@ export function ActivityScreen({ navigation, route }: any) {
   );
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <SectionList
         sections={sections}
         keyExtractor={(t) => t.id}
@@ -138,14 +143,18 @@ export function ActivityScreen({ navigation, route }: any) {
             {section.net ? <Amt style={{ fontFamily: F.semi, fontSize: 12, color: section.net > 0 ? C.up : C.ink3 }}>{section.net > 0 ? '+' : '−'}{rs(Math.abs(section.net))}</Amt> : null}
           </View>
         )}
-        renderItem={({ item, index, section }) => (
-          <View style={{ backgroundColor: C.surface, paddingHorizontal: 14, borderColor: C.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index === 0 ? 1 : 0, borderBottomWidth: index === section.data.length - 1 ? 1 : 0,
-            borderTopLeftRadius: index === 0 ? 20 : 0, borderTopRightRadius: index === 0 ? 20 : 0,
-            borderBottomLeftRadius: index === section.data.length - 1 ? 20 : 0, borderBottomRightRadius: index === section.data.length - 1 ? 20 : 0 }}>
-            {index > 0 && <Divider inset={52} />}
-            <TxRow t={item} onPress={() => setOpen(item)} />
-          </View>
-        )}
+        renderItem={({ item, index, section }) => {
+          const first = index === 0, last = index === section.data.length - 1;
+          return (
+            <View style={{ backgroundColor: C.surface, borderColor: C.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0, overflow: 'hidden',
+              borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0 }}>
+              {!first && <Divider inset={66} />}
+              <SwipeRow onDelete={() => undoable(`Deleted “${item.title}”`, () => s.removeTx(item.id))}>
+                <View style={{ paddingHorizontal: 14 }}><TxRow t={item} onPress={() => setOpen(item)} /></View>
+              </SwipeRow>
+            </View>
+          );
+        }}
         ListEmptyComponent={<View style={{ marginTop: 20, backgroundColor: C.surface, borderRadius: 20, ...shadow }}>
           <Empty Icon={Receipt} title="No entries match" sub="Change the filters or pick another month." action={activeCount || q ? 'Clear filters' : 'Add an entry'}
             onAction={() => { if (activeCount || q) { setF(NONE); setQ(''); } else navigation.navigate('Add'); }} />
@@ -186,50 +195,61 @@ export function ActivityScreen({ navigation, route }: any) {
         </View>
       </Sheet>
 
-      <Sheet visible={!!open} onClose={() => { setOpen(null); setConfirm(false); }}>
-        {open && (
-          <>
-            <T v="caption">{open.dir === 'in' ? 'Received' : open.dir === 'transfer' ? 'Moved' : 'Spent'}</T>
-            <Text style={{ fontFamily: F.bold, fontSize: 30, letterSpacing: -0.8, color: open.dir === 'in' ? C.up : C.ink, marginTop: 2 }}>
-              {open.dir === 'in' ? '+' : open.dir === 'out' ? '−' : ''}{rs(open.amount)}
-            </Text>
-            <T v="h2" style={{ marginTop: 4 }}>{open.title}</T>
-            <View style={{ marginTop: 14, backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 14 }}>
-              {([
-                ['Date', relDay(open.date)],
-                ['Allocation', allocName(open.alloc)],
-                ['Category', CATS[open.cat].name],
-                [open.dir === 'in' ? 'Into' : 'From', acc(open.account)],
-                ['To', acc(open.toAccount)],
-                ['Person', open.person ?? ''],
-                ['Note', open.note ?? ''],
-              ] as [string, string][]).filter(([, v]) => v).map(([k, v], i) => (
-                <View key={k}>
-                  {i > 0 && <Divider />}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 11 }}>
-                    <T v="label">{k}</T>
-                    <T v="title" style={{ flexShrink: 1, textAlign: 'right' }}>{v}</T>
+      <Sheet visible={!!open} onClose={() => setOpen(null)}
+        footer={open ? (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Delete" kind="danger" size="md" Icon={Trash2} style={{ flex: 1 }}
+              onPress={() => { const t = open; setOpen(null); undoable(`Deleted “${t.title}”`, () => s.removeTx(t.id)); }} />
+            <Button title="Edit" size="md" Icon={Pencil} style={{ flex: 1 }} onPress={() => { const id = open.id; setOpen(null); navigation.navigate('Add', { id }); }} />
+          </View>
+        ) : undefined}>
+        {open && (() => {
+          const isIn = open.dir === 'in';
+          const Icon = CAT_ICON[open.cat];
+          const d = new Date(+open.date.slice(0, 4), +open.date.slice(5, 7) - 1, +open.date.slice(8, 10));
+          return (
+            <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <IconCircle Icon={Icon} size={46} square bg={isIn ? C.upBg : NAVY[50]} color={isIn ? C.up : C.navy} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T v="h2" numberOfLines={2}>{open.title}</T>
+                  <T v="caption" style={{ marginTop: 2 }}>{WEEK[d.getDay()]}, {fmtDay(open.date)} {open.date.slice(0, 4)}</T>
+                </View>
+                <IconBtn Icon={X} label="Close" tone="ghost" size={36} onPress={() => setOpen(null)} />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+                <Amt style={{ fontFamily: F.bold, fontSize: 34, letterSpacing: -1, color: isIn ? C.up : C.ink }}>{isIn ? '+' : open.dir === 'out' ? '−' : ''}{rs(open.amount)}</Amt>
+                {allocName(open.alloc) ? (
+                  <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: C.navy, justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: '#fff' }}>{allocName(open.alloc)}</Text>
                   </View>
+                ) : null}
+              </View>
+              {open.note ? (
+                <View style={{ marginTop: 16, padding: 14, borderRadius: 14, backgroundColor: C.bg }}>
+                  <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: C.ink3 }}>Description</Text>
+                  <Text selectable style={{ fontFamily: F.med, fontSize: 14.5, lineHeight: 21, color: C.ink, marginTop: 4 }}>{open.note}</Text>
                 </View>
-              ))}
+              ) : null}
+              <View style={{ marginTop: 8 }}>
+                {([
+                  [Landmark, isIn ? 'Received into' : open.dir === 'transfer' ? 'Moved from' : 'Paid from', acc(open.account), true],
+                  [ArrowLeftRight, 'Moved to', acc(open.toAccount), true],
+                  [Tag, 'Category', CATS[open.cat].name, false],
+                  [User, open.title.startsWith('Lent') ? 'Lent to' : 'Person', open.person ?? '', false],
+                ] as [any, string, string, boolean][]).filter(([, , v]) => v).map(([I, label, v, bank], i, arr) => (
+                  <View key={label} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ flex: 1 }}><DetailRow Icon={I} label={label} value={v} last={i === arr.length - 1} /></View>
+                    {bank ? <View style={{ position: 'absolute', right: 0 }}><BankMark name={v} size={30} /></View> : null}
+                  </View>
+                ))}
+              </View>
             </View>
-            {confirm ? (
-              <View style={{ marginTop: 16 }}>
-                <T v="label">Delete this entry? Balances and allocations update straight away.</T>
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                  <Button title="Keep" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setConfirm(false)} />
-                  <Button title="Delete" size="md" color={C.down} style={{ flex: 1 }} onPress={() => { s.removeTx(open.id); setOpen(null); setConfirm(false); }} />
-                </View>
-              </View>
-            ) : (
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-                <Button title="Delete" kind="danger" size="md" Icon={Trash2} style={{ flex: 1 }} onPress={() => setConfirm(true)} />
-                <Button title="Edit" size="md" Icon={Pencil} style={{ flex: 1 }} onPress={() => { const id = open.id; setOpen(null); navigation.navigate('Add', { id }); }} />
-              </View>
-            )}
-          </>
-        )}
+          );
+        })()}
       </Sheet>
+      {undoBar}
     </SafeAreaView>
+    </View>
   );
 }

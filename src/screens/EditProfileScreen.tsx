@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Check } from 'lucide-react-native';
+import { CalendarDays, Check } from 'lucide-react-native';
 import { C, F } from '../theme';
-import { ageFrom, dobToInput, initials, inputToDob, maskDob } from '../lib/format';
+import { ageFrom, initials } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Card, Chip, Field, Header, Label, T, thud } from '../ui/kit';
+import { Glow } from '../ui/brand';
+import { DateSheet, SelectField } from '../ui/ds';
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDob = (iso: string) => (iso ? `${+iso.slice(8, 10)} ${MON[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}` : '');
 
 const GOALS = [10, 15, 20, 25, 30, 40];
 
@@ -14,7 +18,8 @@ export function EditProfileScreen({ navigation }: any) {
   const s = useStore();
   const p = s.profile;
   const [name, setName] = useState(p.name);
-  const [dob, setDob] = useState(dobToInput(p.dob));
+  const [dobIso, setDobIso] = useState(p.dob || '');
+  const [dobOpen, setDobOpen] = useState(false);
   const [phone, setPhone] = useState(p.phone);
   const [email, setEmail] = useState(p.email);
   const [occupation, setOccupation] = useState(p.occupation);
@@ -24,10 +29,8 @@ export function EditProfileScreen({ navigation }: any) {
   const [goal, setGoal] = useState(p.goalPct);
   const [tried, setTried] = useState(false);
 
-  const dobIso = dob ? inputToDob(dob) : '';
   const errs = {
     name: !name.trim() ? 'Your name is needed' : '',
-    dob: dob && !dobIso ? 'Use DD/MM/YYYY, not a future date' : '',
     phone: phone && !/^\+?\d{10,13}$/.test(phone.replace(/\s/g, '')) ? 'Ten digits, with or without +91' : '',
     email: email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'That does not look like an email' : '',
     day: salaryDay && (+salaryDay < 1 || +salaryDay > 31) ? 'A day from 1 to 31' : '',
@@ -48,21 +51,23 @@ export function EditProfileScreen({ navigation }: any) {
   const e = (k: keyof typeof errs) => (tried || k !== 'name' ? errs[k] : '') || undefined;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20 }}><Header title="Edit profile" onBack={() => navigation.goBack()} /></View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={{ alignItems: 'center', marginVertical: 8 }}>
-            <LinearGradient colors={['#3A4E93', '#18224D']} style={{ width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: F.bold, fontSize: 22, color: '#fff' }}>{initials(name || '?')}</Text>
-            </LinearGradient>
+            <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 22, color: '#fff' }}>{name.trim() ? initials(name) : 'Me'}</Text>
+            </View>
             <T v="caption" style={{ marginTop: 8 }}>{age !== null ? `${age} years old` : 'Initials come from your name'}</T>
           </View>
 
           <Label style={{ marginTop: 12 }}>ABOUT YOU</Label>
           <Card style={{ gap: 18 }}>
             <Field label="Full name" value={name} onChangeText={setName} error={e('name')} />
-            <Field label="Date of birth" value={dob} placeholder="DD/MM/YYYY" keyboard="number-pad" maxLength={10} onChangeText={(v) => setDob(maskDob(v))} error={e('dob')} />
+            <SelectField label="Date of birth" value={fmtDob(dobIso)} placeholder="Pick your birthday" left={<CalendarDays size={18} color={C.navy} strokeWidth={2.2} />} onPress={() => setDobOpen(true)} />
             <Field label="City" value={city} onChangeText={setCity} />
           </Card>
 
@@ -87,10 +92,12 @@ export function EditProfileScreen({ navigation }: any) {
           </Card>
           <T v="caption" style={{ marginTop: 12, textAlign: 'center' }}>Saved only on this phone.</T>
         </ScrollView>
-        <View style={{ paddingHorizontal: 20, paddingVertical: 12, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line }}>
+        <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Button title="Save profile" Icon={Check} onPress={save} disabled={tried && bad} />
         </View>
       </KeyboardAvoidingView>
+      <DateSheet visible={dobOpen} onClose={() => setDobOpen(false)} value={dobIso || undefined} onSave={setDobIso} title="Date of birth" />
     </SafeAreaView>
+    </View>
   );
 }

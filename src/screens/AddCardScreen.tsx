@@ -1,23 +1,39 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Check, Lock } from 'lucide-react-native';
+import { Check, Lock, ScanLine } from 'lucide-react-native';
 import { BankCard, CardTheme } from '../types';
 import { C } from '../theme';
 import { uid } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Chip, Field, Header, Choice, T, tap } from '../ui/kit';
+import { BankMark, Glow } from '../ui/brand';
+import { SelectField, SelectSheet } from '../ui/ds';
+import { CardScanner, canScan } from '../ui/CardScanner';
+import { BANK_NAMES } from './AccountScreen';
+import { ScanResult } from '../lib/cardScan';
 import { CARD_THEMES, CardFace, cardColors } from '../ui/parts';
 
-const BANKS = ['ICICI Bank', 'SBI', 'HDFC Bank', 'Axis Bank', 'Kotak', 'IDFC First'];
-const NETWORKS = ['RuPay', 'VISA', 'Mastercard', 'Amex'];
+const BANKS = [...BANK_NAMES.filter((b) => !/cash|payments/i.test(b)), 'American Express', 'SBI Card'];
+const NETWORKS = ['RuPay', 'Visa', 'Mastercard', 'Amex'];
+const OTHER = '__other';
 
 export function AddCardScreen({ navigation, route }: any) {
   const s = useStore();
   const existing = s.cards.find((c) => c.id === route.params?.id);
   const [c, setC] = useState<BankCard>(existing ?? { id: uid(), bank: '', kind: 'Debit', network: '', last4: '', expiry: '', holder: '', theme: 'navy' });
   const pop = useRef(new Animated.Value(1)).current;
+  const [pick, setPick] = useState(false);
+  const [custom, setCustom] = useState(!!existing && !BANKS.includes(existing.bank));
+  const [scan, setScan] = useState(false);
+  const [scanned, setScanned] = useState(false);
+  useEffect(() => { if (route.params?.scan && canScan) setScan(true); }, []);
+  const onScan = (r: ScanResult) => {
+    setC((x) => ({ ...x, last4: r.last4 ?? x.last4, expiry: r.expiry ?? x.expiry, network: r.network ?? x.network, bank: r.bank ?? x.bank, holder: r.holder ?? x.holder }));
+    if (r.bank) setCustom(!BANKS.includes(r.bank));
+    setScanned(true); bump();
+  };
   const set = (patch: Partial<BankCard>) => setC((x) => ({ ...x, ...patch }));
   const bump = () => Animated.sequence([
     Animated.timing(pop, { toValue: 0.96, duration: 90, useNativeDriver: true }),
@@ -32,14 +48,23 @@ export function AddCardScreen({ navigation, route }: any) {
   const save = () => { if (!valid) return; s.saveCard({ ...c, bank: c.bank.trim(), holder: c.holder.trim() }); navigation.goBack(); };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <Header title={existing ? 'Edit card' : 'Add card'} onBack={() => navigation.goBack()} close />
+        <Header title={existing ? 'Edit card' : 'Add card'} onBack={() => navigation.goBack()} close
+          right={canScan ? <Button title="Scan" Icon={ScanLine} kind="tonal" size="sm" onPress={() => setScan(true)} /> : undefined} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 18 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View style={{ transform: [{ scale: pop }] }}>
           <CardFace c={c} />
         </Animated.View>
+        {scanned && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: C.upBg }}>
+            <Check size={15} color={C.up} strokeWidth={2.8} />
+            <T v="caption" style={{ flex: 1, color: C.ink2 }}>Filled in from the scan. Check the details, then save. The photo was deleted.</T>
+          </View>
+        )}
 
         <View>
           <T v="caption" style={{ marginBottom: 10 }}>Card colour</T>
@@ -60,12 +85,8 @@ export function AddCardScreen({ navigation, route }: any) {
           </ScrollView>
         </View>
 
-        <View style={{ gap: 10 }}>
-          <Field label="Bank" value={c.bank} onChangeText={(v) => set({ bank: v })} placeholder="Bank name" maxLength={22} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {BANKS.map((b) => <Chip key={b} label={b} on={c.bank === b} onPress={() => set({ bank: b })} />)}
-          </ScrollView>
-        </View>
+        <SelectField label="Bank" value={custom ? 'Other bank' : c.bank} placeholder="Choose the bank" left={c.bank && !custom ? <BankMark name={c.bank} size={30} /> : undefined} onPress={() => setPick(true)} />
+        {custom && <Field label="Bank name" value={c.bank} onChangeText={(v) => set({ bank: v })} placeholder="As printed on the card" maxLength={22} />}
 
         <Choice items={[['Debit', 'Debit'], ['Credit', 'Credit']]} value={c.kind} onChange={(k) => set({ kind: k })} />
 
@@ -73,7 +94,7 @@ export function AddCardScreen({ navigation, route }: any) {
           <View style={{ flex: 1 }}><Field label="Last 4 digits" value={c.last4} onChangeText={(v) => set({ last4: v.replace(/\D/g, '').slice(0, 4) })} placeholder="1234" numeric /></View>
           <View style={{ flex: 1 }}><Field label="Expiry" value={c.expiry} onChangeText={(v) => set({ expiry: fmtExpiry(v) })} placeholder="MM/YY" numeric /></View>
         </View>
-        <Field label="Name on card" value={c.holder} onChangeText={(v) => set({ holder: v })} placeholder="Ashwin Sevak" maxLength={26} />
+        <Field label="Name on card" value={c.holder} onChangeText={(v) => set({ holder: v })} placeholder="As printed on the card" maxLength={26} />
 
         <View>
           <T v="caption" style={{ marginBottom: 10 }}>Network</T>
@@ -87,9 +108,14 @@ export function AddCardScreen({ navigation, route }: any) {
           <T v="caption" style={{ flex: 1 }}>No full number, CVV or PIN fields, on purpose. This is for recognising your cards, not paying with them.</T>
         </View>
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.surface }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={existing ? 'Save card' : 'Add to wallet'} disabled={!valid} onPress={save} />
       </View>
+      <SelectSheet visible={pick} onClose={() => setPick(false)} title="Card issued by" value={custom ? OTHER : c.bank}
+        options={[...BANKS.map((b) => ({ value: b, label: b, mark: <BankMark name={b} size={40} /> })), { value: OTHER, label: 'Other bank', sub: 'Type its name' }]}
+        onSelect={(v) => { if (v === OTHER) { setCustom(true); if (BANKS.includes(c.bank)) set({ bank: '' }); } else { setCustom(false); set({ bank: v }); bump(); } }} />
+      <CardScanner visible={scan} onClose={() => setScan(false)} onResult={onScan} />
     </SafeAreaView>
+    </View>
   );
 }

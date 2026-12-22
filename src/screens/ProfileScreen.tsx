@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Palette, Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, TrendingUp, Wallet } from 'lucide-react-native';
+import { Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
 import { ageFrom, fmtDay, initials, uid } from '../lib/format';
@@ -28,6 +28,7 @@ export function ProfileScreen({ navigation }: any) {
   const [pinErr, setPinErr] = useState('');
   const [confirm, setConfirm] = useState<'reset' | null>(null);
   const [changing, setChanging] = useState(false);
+  const [typed, setTyped] = useState('');
 
   useEffect(() => { biometricReady().then(setBioOk); }, []);
   const age = ageFrom(s.profile.dob);
@@ -88,8 +89,6 @@ export function ProfileScreen({ navigation }: any) {
         <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily, month start and end, salary" chevron onPress={() => navigation.navigate('Notifications')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Excel, PDF and SMS (next build)" chevron onPress={() => navigation.navigate('Import')} />
-        <Divider inset={48} />
-        <Row left={<IconCircle Icon={Palette} size={36} square />} title="Design system" sub="Colours, buttons, logos and parts" chevron onPress={() => navigation.navigate('DesignSystem')} />
       </Card>
 
       <Section title="Vault" action="Add" onAction={() => setAdding(true)} />
@@ -118,7 +117,7 @@ export function ProfileScreen({ navigation }: any) {
 
       <Section title="Data" />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
-        <Row left={<IconCircle Icon={RotateCcw} size={36} square bg={C.downBg} color={C.down} />} title="Reset to April sheet" sub="Removes what you added" chevron onPress={() => setConfirm('reset')} />
+        <Row left={<IconCircle Icon={Trash2} size={36} square bg={C.downBg} color={C.down} />} title="Clear all data" sub="Start fresh: every entry, account, card and allocation" chevron onPress={() => { setTyped(''); setConfirm('reset'); }} />
       </Card>
       <T v="caption" style={{ textAlign: 'center', marginTop: 20 }}>FinTrack 1.1 · everything stays on this phone</T>
 
@@ -159,10 +158,13 @@ export function ProfileScreen({ navigation }: any) {
         )}
       </Sheet>
 
-      <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title="Reset to the April sheet?" sub="Entries, loans, months and investments you added are removed. Cards, IDs, profile and vault stay.">
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title="Clear all data?"
+        sub="Removes every entry, month, allocation, bank account, card, UPI ID, loan, investment and vault login on this phone. Your profile, PIN and reminders stay. This can't be undone.">
+        <Field label='Type DELETE to confirm' value={typed} onChangeText={(v) => setTyped(v.toUpperCase())} caps="none" autoFocus />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
           <Button title="Cancel" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setConfirm(null)} />
-          <Button title="Reset" size="md" color={C.down} style={{ flex: 1 }} onPress={() => { setConfirm(null); s.resetToSheet(); }} />
+          <Button title="Clear everything" Icon={Trash2} size="md" color={C.down} style={{ flex: 1.4 }} disabled={typed.trim() !== 'DELETE'}
+            onPress={async () => { setConfirm(null); await s.clearAll(); navigation.navigate('Tabs', { screen: 'Home' }); }} />
         </View>
       </Sheet>
 
