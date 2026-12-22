@@ -39,7 +39,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
         <Header title={`Plan ${monthName(month)}`} onBack={() => navigation.goBack()} close />
       </View>
 
-      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginHorizontal: 20, marginTop: 4, borderRadius: 20, padding: 16 }}>
+      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginHorizontal: 20, marginTop: 4, borderRadius: 14, padding: 16 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <View>
             <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{free < 0 ? 'Planned more than income by' : free === 0 ? 'Every rupee has a job' : 'Still to allocate'}</Text>
@@ -67,7 +67,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
       </LinearGradient>
 
       <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={{ backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 14, ...shadow }}>
+        <View style={{ backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, ...shadow }}>
           {list.map((a, i) => {
             const v = vals[a.id] ?? 0;
             const share = expected ? Math.round((v / expected) * 100) : 0;

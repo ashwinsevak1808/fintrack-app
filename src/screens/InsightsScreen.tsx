@@ -9,7 +9,8 @@ import { C, F } from '../theme';
 import { Range, dailyCumulative, inRange, monthPlan, monthSeries, summary, weekly } from '../lib/calc';
 import { compact, daysIn, dayOf, fmtDay, fyLabel, fyMonths, fyStartYear, monthKey, monthLabel, monthShort, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Amt, Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees } from '../ui/kit';
+import { Amt, Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees, Header } from '../ui/kit';
+import { Glow } from '../ui/brand';
 import { BarChart, Donut, Legend, LineChart } from '../ui/charts';
 import { MonthFilter } from '../ui/parts';
 
@@ -46,15 +47,12 @@ export function InsightsScreen({ navigation }: any) {
   const label = kind === 'month' ? monthLabel(s.month) : kind === 'fy' ? fyLabel(fy) : 'All time';
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <Glow />
+    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            {navigation.canGoBack() && <IconBtn Icon={ChevronLeft} label="Back" onPress={() => navigation.goBack()} />}
-            <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.ink, letterSpacing: -0.5 }}>Insights</Text>
-          </View>
-          <MonthFilter onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
-        </View>
+        <Header title="Insights" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+          right={<MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />} />
         <UnderlineTabs value={kind} onChange={setKind} items={[['month', 'Month'], ['fy', 'Financial year'], ['life', 'All time']]} />
 
         <Rise>
@@ -184,5 +182,6 @@ export function InsightsScreen({ navigation }: any) {
         )}
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }

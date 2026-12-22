@@ -107,7 +107,7 @@ export const bankKey = (name: string) => BANK_MATCH.find(([re]) => re.test(name 
 export function BankMark({ name, size = 40 }: { name: string; size?: number }) {
   const k = bankKey(name);
   const b = k ? BANK_LOGOS[k] : null;
-  const box = { width: size, height: size, borderRadius: size * 0.3, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
+  const box = { width: size, height: size, borderRadius: size * 0.26, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
   if (b) {
     const inner = size * 0.54;
     return (

@@ -77,7 +77,7 @@ export function EditAllocScreen({ navigation, route }: any) {
               const on = k === icon;
               return (
                 <Pressable key={k} onPress={() => { tap(); setIcon(k); }} accessibilityLabel={k} accessibilityState={{ selected: on }}
-                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
                   <Icon size={21} color={on ? '#fff' : C.ink2} strokeWidth={2} />
                 </Pressable>
               );

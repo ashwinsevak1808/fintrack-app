@@ -107,7 +107,7 @@ export function AccountScreen({ navigation, route }: any) {
           </View>
         </View>
         <BigMoney value={m.closing} size={30} style={{ marginTop: 14 }} />
-        <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: C.bg, borderRadius: 14, paddingVertical: 10 }}>
+        <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: C.bg, borderRadius: 10, paddingVertical: 10 }}>
           {[['Opening', m.opening, C.ink], ['Money in', m.tin, C.up], ['Money out', m.tout, C.ink]].map(([l, v, c], i) => (
             <View key={l as string} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: C.line }}>
               <T v="caption">{l as string}</T>

@@ -51,7 +51,7 @@ export function ProfileScreen({ navigation }: any) {
   return (
     <Screen>
       <Header title="Profile" onBack={() => navigation.goBack()} />
-      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16 }}>
+      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 14, padding: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' }}>
             <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>{initials(s.profile.name)}</Text>
@@ -68,7 +68,7 @@ export function ProfileScreen({ navigation }: any) {
             <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>Edit</Text>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingVertical: 10 }}>
+        <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingVertical: 10 }}>
           {[['Entries', String(s.tx.length)], ['Months', String(s.months.length)], ['Since', s.months[0] ? fmtDay(s.months[0] + '-01').split(' ')[1] + ' ' + s.months[0].slice(0, 4) : '—']].map(([l, v], i) => (
             <View key={l} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
               <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{l}</Text>
@@ -141,7 +141,7 @@ export function ProfileScreen({ navigation }: any) {
             <T v="h2">{view.label}</T>
             <T v="caption">{view.kind}{view.username ? ' · ' + view.username : ''}</T>
             {revealed !== null ? (
-              <View style={{ marginTop: 16, padding: 16, borderRadius: 14, backgroundColor: C.mist }}>
+              <View style={{ marginTop: 16, padding: 16, borderRadius: 10, backgroundColor: C.mist }}>
                 <T v="caption">Password</T>
                 <Text selectable style={{ fontFamily: F.med, fontSize: 18, color: C.ink, marginTop: 4, letterSpacing: 0.5 }}>{revealed}</Text>
               </View>

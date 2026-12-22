@@ -46,8 +46,10 @@ export function PlanScreen({ navigation }: any) {
               <Amt style={{ fontFamily: F.bold, fontSize: 22, color: C.ink, letterSpacing: -0.5 }}>{rs(plan.income)}</Amt>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <T v="caption">{plan.unallocated < 0 ? 'Over-allocated' : 'Unallocated'}</T>
-              <Amt style={{ fontFamily: F.bold, fontSize: 22, color: plan.unallocated < 0 ? C.down : plan.unallocated > 0 ? C.navy : C.up, letterSpacing: -0.5 }}>{rs(Math.abs(plan.unallocated))}</Amt>
+              <T v="caption">{plan.income === 0 ? 'Planned' : plan.unallocated < 0 ? 'Over-allocated' : 'Unallocated'}</T>
+              <Amt style={{ fontFamily: F.bold, fontSize: 22, color: plan.income === 0 ? C.ink : plan.unallocated < 0 ? C.down : plan.unallocated > 0 ? C.navy : C.up, letterSpacing: -0.5 }}>
+                {rs(plan.income === 0 ? plan.rows.reduce((x, r) => x + r.planned, 0) : Math.abs(plan.unallocated))}
+              </Amt>
             </View>
           </View>
           <View style={{ marginTop: 14 }}>
@@ -60,6 +62,7 @@ export function PlanScreen({ navigation }: any) {
                 onPress={() => navigation.navigate('StartMonth', { month: addMonths(s.month, 1) })} />
             )}
           </View>
+          {plan.income === 0 && <T v="caption" style={{ marginTop: 10 }}>Add this month's income to fund your allocations.</T>}
           {plan.closed && <T v="caption" style={{ marginTop: 10, color: C.up }}>{monthName(s.month)} is closed. {rs(swept)} moved to savings and investments.</T>}
           {!plan.closed && past && leftover > 0 && <T v="caption" style={{ marginTop: 10 }}>{rs(leftover)} left in spending allocations carries into next month unless you move it.</T>}
         </Card>
@@ -95,7 +98,7 @@ export function PlanScreen({ navigation }: any) {
         </Card>
       )}
       {plan.unallocatedSpend > 0 && (
-        <View style={[{ marginTop: 12, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warnBg }]}>
+        <View style={[{ marginTop: 12, borderRadius: 10, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warnBg }]}>
           <Pill text="Heads up" tone="warn" />
           <T v="label" style={{ flex: 1, color: C.warn }}>{rs(plan.unallocatedSpend)} spent without an allocation.</T>
         </View>

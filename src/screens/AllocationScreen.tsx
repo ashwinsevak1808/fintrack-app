@@ -69,7 +69,7 @@ export function AllocationScreen({ navigation, route }: any) {
               </Ring>
             )}
           </View>
-          <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, paddingVertical: 10 }}>
+          <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingVertical: 10 }}>
             {[['Carried in', r.carry], ['Added', r.planned + r.sweptIn], ['Spent', r.spent]].map(([l, v], i) => (
               <View key={l as string} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.12)' }}>
                 <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.72)' }}>{l as string}</Text>

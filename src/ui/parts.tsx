@@ -106,7 +106,7 @@ export function MonthSheet({ visible, onClose, onStart }: { visible: boolean; on
                 accessibilityLabel={`${monthLabel(m)}${has ? '' : future ? ', locked' : ', no record yet'}`}
                 onPress={() => { tap(); if (has) { setMonth(m); onClose(); } else setPending(m); }}
                 style={({ pressed }) => ({
-                  height: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+                  height: 58, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
                   backgroundColor: on ? C.navy : has ? C.mist : C.surface,
                   borderWidth: has || on ? 0 : 1.5, borderStyle: has ? 'solid' : 'dashed', borderColor: isPending ? C.navy : '#D6DBE6',
                   opacity: future ? 0.35 : 1, transform: [{ scale: pressed ? 0.95 : 1 }],
@@ -140,11 +140,11 @@ export function AllocCard({ r, onPress, width = 172 }: { r: AllocRow; onPress?: 
   return (
     <Pressable onPress={() => { tap(); onPress?.(); }} accessibilityRole="button" accessibilityLabel={r.a.name}
       style={({ pressed }) => ({ width, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <LinearGradient colors={[p.a, p.b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 200, borderRadius: 26, padding: 16, overflow: 'hidden', justifyContent: 'space-between' }}>
+      <LinearGradient colors={[p.a, p.b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 200, borderRadius: 16, padding: 16, overflow: 'hidden', justifyContent: 'space-between' }}>
         <View style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -50, top: -50, backgroundColor: 'rgba(255,255,255,0.12)' }} />
         <View style={{ position: 'absolute', width: 90, height: 90, borderRadius: 45, right: -10, top: -20, backgroundColor: 'rgba(255,255,255,0.1)' }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
             <Icon size={20} color="#fff" strokeWidth={2.2} />
           </View>
           <Text style={{ fontFamily: F.bold, fontSize: 12, color: '#fff', opacity: 0.9 }}>
@@ -173,7 +173,7 @@ export function AllocCard({ r, onPress, width = 172 }: { r: AllocRow; onPress?: 
 export function NewAllocCard({ onPress, width = 172 }: { onPress: () => void; width?: number }) {
   return (
     <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel="New allocation"
-      style={({ pressed }) => ({ width, height: 200, borderRadius: 26, borderWidth: 2, borderStyle: 'dashed', borderColor: '#C9D0E0', alignItems: 'center', justifyContent: 'center', gap: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      style={({ pressed }) => ({ width, height: 200, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: '#C9D0E0', alignItems: 'center', justifyContent: 'center', gap: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
         <Plus size={24} color="#fff" strokeWidth={2.4} />
       </View>
@@ -213,7 +213,7 @@ export function AllocItem({ r, onPress }: { r: AllocRow; onPress?: () => void })
 /* Card-style row for an allocation (Allocations tab). */
 export function AllocListRow({ r, onPress }: { r: AllocRow; onPress?: () => void }) {
   return (
-    <View style={[{ backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 2 }, shadow]}>
+    <View style={[{ backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 2 }, shadow]}>
       <AllocItem r={r} onPress={onPress} />
     </View>
   );
@@ -246,7 +246,7 @@ export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; hei
   if (compactView) return <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height, borderRadius: 8 }} />;
   return (
     <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={{ height, borderRadius: 20, padding: 18, justifyContent: 'space-between', overflow: 'hidden', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#DCE2EE' }}>
+      style={{ height, borderRadius: 14, padding: 18, justifyContent: 'space-between', overflow: 'hidden', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#DCE2EE' }}>
       <LinearGradient colors={[dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.6 }} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', width: 320, height: 320, borderRadius: 160, right: -150, bottom: -190, borderWidth: 40, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.05)' }} />
       <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -110, bottom: -120, borderWidth: 26, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.04)' }} />

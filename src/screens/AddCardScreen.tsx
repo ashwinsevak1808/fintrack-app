@@ -60,7 +60,7 @@ export function AddCardScreen({ navigation, route }: any) {
           <CardFace c={c} />
         </Animated.View>
         {scanned && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: C.upBg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: C.upBg }}>
             <Check size={15} color={C.up} strokeWidth={2.8} />
             <T v="caption" style={{ flex: 1, color: C.ink2 }}>Filled in from the scan. Check the details, then save. The photo was deleted.</T>
           </View>

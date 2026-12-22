@@ -49,7 +49,7 @@ function TabItem({ on, label, Icon, onPress }: { on: boolean; label: string; Ico
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress}
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 64 }}>
       <View style={{ width: 52, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={{ position: 'absolute', width: 52, height: 32, borderRadius: 16, backgroundColor: '#E6EAF5', opacity: v, transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }} />
+        <Animated.View style={{ position: 'absolute', width: 52, height: 32, borderRadius: 10, backgroundColor: '#E6EAF5', opacity: v, transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }} />
         <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }] }}>
           <Icon size={21} color={on ? C.navy : '#8C94AB'} strokeWidth={on ? 2.4 : 2} />
         </Animated.View>
@@ -87,7 +87,6 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border, paddingBottom: insets.bottom, flexDirection: 'row', paddingHorizontal: 4 }}>
-      {w > 0 && <Animated.View style={{ position: 'absolute', top: -1, left: 0, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: C.navy, transform: [{ translateX: x }] }} />}
       {item(0)}
       {item(1)}
       <View style={{ flex: 1, alignItems: 'center', height: 64 }}>

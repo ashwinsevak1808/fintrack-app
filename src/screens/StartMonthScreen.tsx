@@ -59,12 +59,12 @@ export function StartMonthScreen({ navigation, route }: any) {
         <Header title="New month" onBack={() => navigation.goBack()} close />
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 18 }}>
+        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 14, padding: 18 }}>
           <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{from ? `Carrying forward from ${monthLabel(from)}` : 'First record'}</Text>
           <Text style={{ fontFamily: F.bold, fontSize: 24, color: '#fff', letterSpacing: -0.5, marginTop: 4 }}>Start {monthLabel(month)}</Text>
           <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
             {[['Banks', bankTotal], ['Allocations', carryAlloc], ['To plan', planTotal]].map(([l, v]) => (
-              <View key={l as string} style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 14, padding: 10 }}>
+              <View key={l as string} style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 10, padding: 10 }}>
                 <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l as string}</Text>
                 <Amt style={{ fontFamily: F.bold, fontSize: 14, color: '#fff', marginTop: 3 }}>{(v as number) >= 1_00_000 && !s.hidden ? compact(v as number) : rs(v as number)}</Amt>
               </View>
@@ -96,7 +96,7 @@ export function StartMonthScreen({ navigation, route }: any) {
               {rows.map((r) => {
                 const over = r.left < 0;
                 return (
-                  <View key={r.a.id} style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 14 }, shadow]}>
+                  <View key={r.a.id} style={[{ backgroundColor: C.surface, borderRadius: 14, padding: 14 }, shadow]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                       <AllocIcon a={r.a} size={36} />
                       <View style={{ flex: 1 }}>

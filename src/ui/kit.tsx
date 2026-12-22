@@ -8,7 +8,7 @@ import Svg, { Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Delete, SlidersHorizontal, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { C, F, shadow } from '../theme';
+import { C, F, R } from '../theme';
 import { inr } from '../lib/format';
 import { useStore } from '../store';
 import { Glow } from './brand';
@@ -17,7 +17,7 @@ export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().c
 export const thud = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 
 /* ---------- Spring press ---------- */
-const OUTER = new Set(['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
+const OUTER = new Set(['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'height', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
   'width', 'minWidth', 'maxWidth', 'position', 'top', 'left', 'right', 'bottom', 'zIndex']);
 // Every tappable thing shrinks a little while pressed and springs back, so taps feel the same across the app.
 export function Spring({ onPress, style, children, scaleTo = 0.96, disabled, hitSlop, accessibilityLabel, accessibilityRole, accessibilityState, onLayout }: {
@@ -31,7 +31,9 @@ export function Spring({ onPress, style, children, scaleTo = 0.96, disabled, hit
   const outer: Record<string, any> = {};
   const inner: Record<string, any> = {};
   for (const k of Object.keys(flat)) (OUTER.has(k) ? outer : inner)[k] = flat[k];
-  if (outer.flex !== undefined || outer.width !== undefined || outer.alignSelf === 'stretch') inner.flexGrow = 1;
+  // Only fill when the outer box has a set height (or is stretched by its row). Growing into an open space
+  // made round buttons turn into tall capsules inside headers on Android.
+  if (outer.height !== undefined || outer.flex !== undefined || outer.alignSelf === 'stretch') inner.flexGrow = 1;
   return (
     <Pressable onPress={onPress} disabled={disabled} hitSlop={hitSlop} onPressIn={() => to(scaleTo)} onPressOut={() => to(1, true)} onLayout={onLayout} style={outer}
       accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole} accessibilityState={accessibilityState}>
@@ -127,7 +129,7 @@ export function BigMoney({ value, size = 40, color = C.ink, sub, decimals = fals
 
 /* ---------- Surfaces ---------- */
 export const Card = ({ children, style, pad = 16 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) => (
-  <View style={[{ backgroundColor: C.surface, borderRadius: 20, padding: pad }, shadow, style]}>{children}</View>
+  <View style={[{ backgroundColor: C.surface, borderRadius: R.card, padding: pad }, style]}>{children}</View>
 );
 
 export const Divider = ({ inset = 0 }: { inset?: number }) => (
@@ -139,7 +141,7 @@ export function Section({ title, action, onAction, style }: { title: string; act
     <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, marginBottom: 12 }, style]}>
       <T v="h2">{title}</T>
       {action ? (
-        <Pressable hitSlop={10} onPress={() => { tap(); onAction?.(); }} style={{ height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: C.mist, justifyContent: 'center' }}>
+        <Pressable hitSlop={10} onPress={() => { tap(); onAction?.(); }} style={{ height: 28, paddingHorizontal: 12, borderRadius: 8, backgroundColor: C.mist, justifyContent: 'center' }}>
           <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: C.navy }}>{action}</Text>
         </Pressable>
       ) : null}
@@ -152,7 +154,7 @@ export function Pill({ text, tone = 'mut', dir, style }: { text: string; tone?: 
   const [bg, fg] = map[tone];
   const Arrow = dir === 'up' ? ArrowUp : dir === 'down' ? ArrowDown : null;
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 24, paddingHorizontal: 9, borderRadius: 12, backgroundColor: bg, alignSelf: 'flex-start' }, style]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 24, paddingHorizontal: 8, borderRadius: 6, backgroundColor: bg, alignSelf: 'flex-start' }, style]}>
       {Arrow && <Arrow size={12} color={fg} strokeWidth={2.6} />}
       <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: fg }}>{text}</Text>
     </View>
@@ -161,7 +163,7 @@ export function Pill({ text, tone = 'mut', dir, style }: { text: string; tone?: 
 
 export function IconCircle({ Icon, size = 40, bg = C.mist, color = C.navy, square }: { Icon: LucideIcon; size?: number; bg?: string; color?: string; square?: boolean }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: square ? size * 0.32 : size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: square ? size * 0.26 : size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon size={size * 0.48} color={color} strokeWidth={2} />
     </View>
   );
@@ -199,7 +201,7 @@ export function Button({ title, onPress, kind = 'primary', size = 'lg', Icon, st
   const border = null;
   return (
     <Spring disabled={disabled} accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress?.(); }} scaleTo={0.97}
-      style={[{ height: h, borderRadius: size === 'sm' ? 10 : 14, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+      style={[{ height: h, borderRadius: size === 'sm' ? 8 : R.btn, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
         paddingHorizontal: size === 'sm' ? 12 : size === 'md' ? 14 : 18, opacity: disabled ? 0.4 : 1 }, border, style]}>
       {Icon && <Icon size={size === 'sm' ? 14 : 17} color={fg} strokeWidth={2.4} />}
       <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.bold, fontSize: size === 'lg' ? 15 : size === 'md' ? 13.5 : 12.5, color: fg, letterSpacing: -0.1 }}>{title}</Text>
@@ -220,8 +222,8 @@ export function Chip({ label, sub, on, onPress, Icon, color, onRemove }: { label
   const accent = color ?? C.navy;
   return (
     <Spring onPress={() => { tap(); onPress?.(); }} accessibilityRole="button" accessibilityState={{ selected: !!on }} accessibilityLabel={label} scaleTo={0.94}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: sub ? 42 : 34, paddingHorizontal: 12, paddingVertical: 5, borderRadius: sub ? 14 : 17, borderWidth: 1,
-        borderColor: on ? accent : '#DDE2EC', backgroundColor: on ? accent : C.surface }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: sub ? 42 : 34, paddingHorizontal: 12, paddingVertical: 5, borderRadius: R.chip,
+        backgroundColor: on ? accent : '#E9EDF7' }}>
       {on && !Icon && !onRemove ? <Check size={13} color="#fff" strokeWidth={3} /> : null}
       {Icon && <Icon size={14} color={on ? '#fff' : accent} strokeWidth={2.3} />}
       <View>
@@ -329,12 +331,12 @@ export function Header({ title, sub, onBack, close, right }: { title: string; su
 
 export function TitleBar({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
   return (
-    <View style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
-      <View>
-        {sub ? <T v="over">{sub}</T> : null}
-        <T v="h1">{title}</T>
+    <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {sub ? <T v="over" numberOfLines={1}>{sub}</T> : null}
+        <T v="h1" numberOfLines={1}>{title}</T>
       </View>
-      {right}
+      {right ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{right}</View> : null}
     </View>
   );
 }
@@ -390,7 +392,7 @@ export function Sheet({ visible, onClose, children, title, sub, footer }: { visi
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15,21,48,0.45)' }]} />
-        <SafeAreaView edges={['bottom']} style={{ backgroundColor: C.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '90%' }}>
+        <SafeAreaView edges={['bottom']} style={{ backgroundColor: C.surface, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, maxHeight: '90%' }}>
           <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#D9DDE8', marginTop: 8 }} />
           {title ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 }}>
@@ -465,12 +467,12 @@ export function SwipeToConfirm({ label, onConfirm, disabled }: { label: string; 
   const fill = x.interpolate({ inputRange: [0, 400], outputRange: [52, 452], extrapolate: 'clamp' });
   return (
     <View onLayout={(e) => (width.current = e.nativeEvent.layout.width)} pointerEvents={disabled ? 'none' : 'auto'}
-      style={{ height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', overflow: 'hidden', opacity: disabled ? 0.5 : 1 }}>
-      <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: fill, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.16)' }} />
+      style={{ height: 56, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', overflow: 'hidden', opacity: disabled ? 0.5 : 1 }}>
+      <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: fill, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' }} />
       <Text style={{ textAlign: 'center', fontFamily: F.semi, fontSize: 14.5, color: '#fff' }}>{label}</Text>
       <Animated.View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel={label}
         onAccessibilityTap={onConfirm}
-        style={{ position: 'absolute', left: 4, top: 4, width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }] }}>
+        style={{ position: 'absolute', left: 4, top: 4, width: 48, height: 48, borderRadius: 11, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }] }}>
         <ChevronRight size={24} color={C.navy} strokeWidth={2.6} />
       </Animated.View>
     </View>
@@ -528,9 +530,9 @@ export function UnderlineTabs<K extends string>({ items, value, onChange, style 
 /* ---------- Filter pills ---------- */
 export function DropPill({ label, onPress, dark, Icon }: { label: string; onPress: () => void; dark?: boolean; Icon?: LucideIcon }) {
   return (
-    <View style={{ alignSelf: 'flex-start' }}>
+    <View style={{ flexDirection: 'row' }}>
       <Spring accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} scaleTo={0.95}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: Icon ? 11 : 14, paddingRight: 10, borderRadius: 17,
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: Icon ? 11 : 14, paddingRight: 10, borderRadius: R.chip,
           backgroundColor: dark ? 'rgba(255,255,255,0.14)' : C.surface }}>
         {Icon && <Icon size={14} color={dark ? '#fff' : C.navy} strokeWidth={2.4} />}
         <Text style={{ fontFamily: F.bold, fontSize: 13, color: dark ? '#fff' : C.ink }}>{label}</Text>
@@ -568,7 +570,7 @@ export function Stat({ label, value, tone, sub }: { label: string; value: string
 export function Empty({ Icon, title, sub, action, onAction }: { Icon: LucideIcon; title: string; sub?: string; action?: string; onAction?: () => void }) {
   return (
     <View style={{ alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 }}>
-      <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={24} color={C.navy} strokeWidth={2} />
       </View>
       <T v="title" style={{ marginTop: 12, textAlign: 'center' }}>{title}</T>

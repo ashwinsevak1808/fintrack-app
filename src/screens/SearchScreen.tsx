@@ -11,7 +11,8 @@ import { CATS, ID_KINDS, INVEST_KINDS } from '../data/seed';
 import { accountMonth, allocRow, byDateDesc } from '../lib/calc';
 import { fmtDay, inr, monthKey, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Amt, Avatar, Chip, Divider, IconCircle, T, inputStyle, tap, useRupees } from '../ui/kit';
+import { Amt, Avatar, Chip, Divider, IconCircle, T, inputStyle, tap, useRupees, BackButton } from '../ui/kit';
+import { Glow } from '../ui/brand';
 import { AllocIcon, TxRow } from '../ui/parts';
 
 const SHORTCUTS: { label: string; keys: string; Icon: LucideIcon; go: [string, object?] }[] = [
@@ -87,13 +88,12 @@ export function SearchScreen({ navigation }: any) {
   const rowStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingVertical: 11 };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+      <Glow />
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <Animated.View style={{ paddingHorizontal: 20, paddingTop: 6, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 52 }}>
-            <Pressable accessibilityLabel="Back" onPress={() => navigation.goBack()} hitSlop={10} style={{ width: 34, height: 40, justifyContent: 'center' }}>
-              <ArrowLeft size={22} color={C.ink} strokeWidth={2.4} />
-            </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 60 }}>
+            <BackButton onPress={() => navigation.goBack()} />
             <TextInput ref={input} value={q} onChangeText={setQ} placeholder="Search anything" placeholderTextColor="#B5BBCB" returnKeyType="search"
               onSubmitEditing={() => q.trim() && s.pushRecent(q.trim())} selectionColor={C.navy} autoCorrect={false}
               style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 24, letterSpacing: -0.5, paddingVertical: 0 }]} />

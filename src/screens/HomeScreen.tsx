@@ -132,7 +132,7 @@ export function HomeScreen({ navigation }: any) {
         </View>
         {hasSpark && <Spark values={spark} color="#9FB2FF" width={84} height={38} />}
       </View>
-      <View style={{ flexDirection: 'row', marginTop: 18, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, paddingVertical: 11 }}>
+      <View style={{ flexDirection: 'row', marginTop: 18, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingVertical: 11 }}>
         {([['In', rs(plan.income), ArrowDownLeft], ['Out', rs(plan.spent), ArrowUpRight], ['Kept', `${savedPct}%`, TrendingUp]] as [string, string, LucideIcon][]).map(([l, v, I], i) => (
           <View key={l} style={{ flex: 1, minWidth: 0, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

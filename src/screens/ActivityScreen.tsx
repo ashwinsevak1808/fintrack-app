@@ -114,11 +114,11 @@ export function ActivityScreen({ navigation, route }: any) {
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, marginBottom: 2 }}>
-        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 20, padding: 12, ...shadow }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 14, padding: 12, ...shadow }}>
           <T v="caption">Received</T>
           <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.up, marginTop: 2 }}>+{rs(tin)}</Amt>
         </View>
-        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 20, padding: 12, ...shadow }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 14, padding: 12, ...shadow }}>
           <T v="caption">Spent</T>
           <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }}>−{rs(tout)}</Amt>
         </View>
@@ -146,8 +146,8 @@ export function ActivityScreen({ navigation, route }: any) {
         renderItem={({ item, index, section }) => {
           const first = index === 0, last = index === section.data.length - 1;
           return (
-            <View style={{ backgroundColor: C.surface, borderColor: C.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: first ? 1 : 0, borderBottomWidth: last ? 1 : 0, overflow: 'hidden',
-              borderTopLeftRadius: first ? 20 : 0, borderTopRightRadius: first ? 20 : 0, borderBottomLeftRadius: last ? 20 : 0, borderBottomRightRadius: last ? 20 : 0 }}>
+            <View style={{ backgroundColor: C.surface, overflow: 'hidden',
+              borderTopLeftRadius: first ? 14 : 0, borderTopRightRadius: first ? 14 : 0, borderBottomLeftRadius: last ? 14 : 0, borderBottomRightRadius: last ? 14 : 0 }}>
               {!first && <Divider inset={66} />}
               <SwipeRow onDelete={() => undoable(`Deleted “${item.title}”`, () => s.removeTx(item.id))}>
                 <View style={{ paddingHorizontal: 14 }}><TxRow t={item} onPress={() => setOpen(item)} /></View>
@@ -155,8 +155,9 @@ export function ActivityScreen({ navigation, route }: any) {
             </View>
           );
         }}
-        ListEmptyComponent={<View style={{ marginTop: 20, backgroundColor: C.surface, borderRadius: 20, ...shadow }}>
-          <Empty Icon={Receipt} title="No entries match" sub="Change the filters or pick another month." action={activeCount || q ? 'Clear filters' : 'Add an entry'}
+        ListEmptyComponent={<View style={{ marginTop: 20, backgroundColor: C.surface, borderRadius: 14, ...shadow }}>
+          <Empty Icon={Receipt} title={activeCount || q ? 'No entries match' : `Nothing in ${periodLabel[f.period]} yet`}
+            sub={activeCount || q ? 'Change the filters or pick another month.' : 'Money you spend, receive or move shows up here, newest first.'} action={activeCount || q ? 'Clear filters' : 'Add an entry'}
             onAction={() => { if (activeCount || q) { setF(NONE); setQ(''); } else navigation.navigate('Add'); }} />
         </View>}
       />
@@ -226,7 +227,7 @@ export function ActivityScreen({ navigation, route }: any) {
                 ) : null}
               </View>
               {open.note ? (
-                <View style={{ marginTop: 16, padding: 14, borderRadius: 14, backgroundColor: C.bg }}>
+                <View style={{ marginTop: 16, padding: 14, borderRadius: 10, backgroundColor: C.bg }}>
                   <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: C.ink3 }}>Description</Text>
                   <Text selectable style={{ fontFamily: F.med, fontSize: 14.5, lineHeight: 21, color: C.ink, marginTop: 4 }}>{open.note}</Text>
                 </View>

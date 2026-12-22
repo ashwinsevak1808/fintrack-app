@@ -183,7 +183,7 @@ export function AddEntryScreen({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <IconBtn Icon={ChevronLeft} label="Previous day" size={40} onPress={() => setDate(addDays(date, -1))} />
               <Spring onPress={() => { tap(); setPick('date'); }} accessibilityRole="button" accessibilityLabel={`Date: ${relDay(date)}`} scaleTo={0.97}
-                style={{ flex: 1, height: 44, borderRadius: 14, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                style={{ flex: 1, height: 44, borderRadius: 10, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <CalendarDays size={16} color={C.navy} strokeWidth={2.3} />
                 <T v="title">{relDay(date)}</T>
               </Spring>

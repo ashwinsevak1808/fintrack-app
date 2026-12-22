@@ -37,7 +37,7 @@ export function ImportScreen({ navigation }: any) {
           </Card>
         ))}
       </View>
-      <View style={{ marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: C.mist }}>
+      <View style={{ marginTop: 16, padding: 12, borderRadius: 10, backgroundColor: C.mist }}>
         <T v="caption" style={{ color: C.ink2 }}>Everything stays on this phone. Nothing is uploaded anywhere.</T>
       </View>
     </Screen>

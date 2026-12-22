@@ -72,7 +72,7 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
             : { transform: [{ translateY: y }, { scale }], opacity: k === 2 ? Animated.add(0.55, Animated.multiply(progress, 0.45)) : 1 };
           return (
             <Animated.View key={card.id + ':' + k} {...(isFront ? pan.panHandlers : {})}
-              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 20 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.18 : 0.08 }, style]}>
+              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 14 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.18 : 0.08 }, style]}>
               <CardFace c={card} />
             </Animated.View>
           );
@@ -205,7 +205,7 @@ export function WalletScreen({ navigation, route }: any) {
               <Button title="Type it in" Icon={Keyboard} size="md" kind="tonal" style={{ flex: 1 }} onPress={() => navigation.navigate('AddCard')} />
             </View>
           )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: C.mist }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 10, backgroundColor: C.mist }}>
             <ShieldCheck size={17} color={C.navy} strokeWidth={2.2} />
             <T v="caption" style={{ flex: 1, color: C.ink2 }}>Only the last 4 digits and expiry are kept. Full card numbers and CVV are never stored.</T>
           </View>
@@ -240,7 +240,7 @@ export function WalletScreen({ navigation, route }: any) {
           <View style={{ gap: 10 }}>
             {accounts.map((a) => (
               <Pressable key={a.acc.id} onPress={() => { tap(); navigation.navigate('Account', { id: a.acc.id }); }}
-                style={({ pressed }) => [{ backgroundColor: C.surface, borderRadius: 20, padding: 16, transform: [{ scale: pressed ? 0.98 : 1 }] }, shadow]}>
+                style={({ pressed }) => [{ backgroundColor: C.surface, borderRadius: 14, padding: 16, transform: [{ scale: pressed ? 0.98 : 1 }] }, shadow]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <BankMark name={a.acc.name} size={42} />
                   <View style={{ flex: 1 }}>
@@ -249,7 +249,7 @@ export function WalletScreen({ navigation, route }: any) {
                   </View>
                   <ChevronRight size={17} color={C.ink3} />
                 </View>
-                <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: C.bg, borderRadius: 14, paddingVertical: 10 }}>
+                <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: C.bg, borderRadius: 10, paddingVertical: 10 }}>
                   {[['Opening', a.opening, C.ink], ['In', a.tin, C.up], ['Out', a.tout, C.ink], ['Closing', a.closing, C.navy]].map(([l, v, c], i) => (
                     <View key={l as string} style={{ flex: 1, paddingHorizontal: 10, borderLeftWidth: i ? 1 : 0, borderLeftColor: C.line }}>
                       <T v="caption">{l as string}</T>

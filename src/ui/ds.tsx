@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { Check, ChevronDown, ChevronLeft, Copy, Search, Trash2, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { C, F, NAVY } from '../theme';
+import { C, F, NAVY, R } from '../theme';
 import { Glow } from './brand';
 import { Data, useStore } from '../store';
 import { BackButton, Button, Divider, IconCircle, Sheet, Spring, T, inputStyle, tap, thud } from './kit';
@@ -82,7 +82,7 @@ export function SliverScreen({ expanded, collapsed, left, right, hero, children,
       </Animated.ScrollView>
 
       <Animated.View onLayout={(e) => { const h = e.nativeEvent.layout.height; if (Math.abs(h - H) > 1) setH(h); }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden',
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottomLeftRadius: R.hero, borderBottomRightRadius: R.hero, overflow: 'hidden',
           transform: [{ translateY: y.interpolate({ inputRange: [0, D], outputRange: [0, -D], extrapolate: clamp }) }] }}>
         <LinearGradient colors={[NAVY[700], NAVY[900]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top, paddingBottom: 22 }}>
           <Glow size={380} color="#8FA4FF" opacity={0.34} top={-170} right={-150} />
@@ -249,7 +249,7 @@ export function DateSheet({ visible, onClose, value, onSave, title = 'Date of bi
         </View>
       }>
       <View style={{ position: 'relative' }}>
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * 2, height: ROW, borderRadius: 12, backgroundColor: NAVY[50], borderWidth: 1, borderColor: NAVY[100] }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * 2, height: ROW, borderRadius: 10, backgroundColor: NAVY[50], borderWidth: 1, borderColor: NAVY[100] }} />
         <View style={{ flexDirection: 'row' }}>
           <Wheel items={Array.from({ length: days }, (_, i) => String(i + 1))} index={dd - 1} onChange={(i) => setD(i + 1)} flex={0.8} />
           <Wheel items={MONTHS} index={m - 1} onChange={(i) => setM(i + 1)} flex={1} />
@@ -288,12 +288,14 @@ export function SwipeRow({ children, onDelete, label = 'Delete', style }: { chil
   })).current;
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ overflow: 'hidden' }, style]}>
-      <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, left: 0, backgroundColor: C.down, alignItems: 'flex-end', justifyContent: 'center' }}>
+      {/* Red only shows once the row moves, so it never bleeds around rounded card corners. */}
+      <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, left: 0, backgroundColor: C.down, alignItems: 'flex-end', justifyContent: 'center',
+        opacity: x.interpolate({ inputRange: [-12, -2, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' }) }}>
         <Pressable onPress={kill} accessibilityRole="button" accessibilityLabel={label} style={{ width: 88, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
           <Trash2 size={18} color="#fff" strokeWidth={2.3} />
           <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: '#fff' }}>{label}</Text>
         </Pressable>
-      </View>
+      </Animated.View>
       <Animated.View {...pan.panHandlers} style={{ backgroundColor: C.surface, transform: [{ translateX: x }] }}>{children}</Animated.View>
     </View>
   );
@@ -310,7 +312,7 @@ export function Snackbar({ text, action, onAction, onHide, visible }: { text: st
   }, [visible, text]);
   return (
     <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={{ position: 'absolute', left: 16, right: 16, bottom: 24, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] }}>
-      <View style={{ minHeight: 52, borderRadius: 16, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, gap: 8 }}>
+      <View style={{ minHeight: 52, borderRadius: 12, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, gap: 8 }}>
         <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 14, color: '#fff' }} numberOfLines={2}>{text}</Text>
         {action ? (
           <Pressable onPress={() => { tap(); onAction?.(); onHide(); }} style={{ height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' }}>
