@@ -7,7 +7,7 @@ import { C, COLOR_KEYS, ColorKey, PALETTE } from '../theme';
 import { monthKey, todayISO, uid } from '../lib/format';
 import { ICONS, ICON_KEYS } from '../lib/icons';
 import { useStore } from '../store';
-import { Button, Field, Header, Segmented, Sheet, T, tap } from '../ui/kit';
+import { Button, Field, Header, Choice, Sheet, T, tap } from '../ui/kit';
 import { AllocListRow } from '../ui/parts';
 
 export function EditAllocScreen({ navigation, route }: any) {
@@ -45,7 +45,7 @@ export function EditAllocScreen({ navigation, route }: any) {
 
         <View>
           <T v="caption" style={{ marginBottom: 8 }}>Type</T>
-          <Segmented items={[['spend', 'Spending'], ['save', 'Savings'], ['invest', 'Investment']]} value={kind} onChange={setKind} />
+          <Choice items={[['spend', 'Spending'], ['save', 'Savings'], ['invest', 'Investment']]} value={kind} onChange={setKind} />
           <T v="caption" style={{ marginTop: 8 }}>
             {kind === 'spend' ? 'Money you plan to spend. Whatever is left at month end can move to savings or investments.' : 'Money you put aside. It builds up month after month.'}
           </T>
@@ -73,7 +73,7 @@ export function EditAllocScreen({ navigation, route }: any) {
               const on = k === icon;
               return (
                 <Pressable key={k} onPress={() => { tap(); setIcon(k); }} accessibilityLabel={k} accessibilityState={{ selected: on }}
-                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, borderWidth: on ? 0 : 1, borderColor: C.border, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, borderWidth: on ? 0 : 1, borderColor: C.border, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
                   <Icon size={21} color={on ? '#fff' : C.ink2} strokeWidth={2} />
                 </Pressable>
               );

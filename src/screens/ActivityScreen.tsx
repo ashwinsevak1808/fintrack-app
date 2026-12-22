@@ -111,11 +111,11 @@ export function ActivityScreen({ navigation, route }: any) {
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, marginBottom: 2 }}>
-        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 16, padding: 12, ...shadow }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 20, padding: 12, ...shadow }}>
           <T v="caption">Received</T>
           <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.up, marginTop: 2 }}>+{rs(tin)}</Amt>
         </View>
-        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 16, padding: 12, ...shadow }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 20, padding: 12, ...shadow }}>
           <T v="caption">Spent</T>
           <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }}>−{rs(tout)}</Amt>
         </View>
@@ -194,7 +194,7 @@ export function ActivityScreen({ navigation, route }: any) {
               {open.dir === 'in' ? '+' : open.dir === 'out' ? '−' : ''}{rs(open.amount)}
             </Text>
             <T v="h2" style={{ marginTop: 4 }}>{open.title}</T>
-            <View style={{ marginTop: 14, backgroundColor: C.bg, borderRadius: 16, paddingHorizontal: 14 }}>
+            <View style={{ marginTop: 14, backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 14 }}>
               {([
                 ['Date', relDay(open.date)],
                 ['Allocation', allocName(open.alloc)],

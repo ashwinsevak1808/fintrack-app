@@ -15,6 +15,30 @@ import { useStore } from '../store';
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 export const thud = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 
+/* ---------- Spring press ---------- */
+const OUTER = new Set(['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
+  'width', 'minWidth', 'maxWidth', 'position', 'top', 'left', 'right', 'bottom', 'zIndex']);
+// Every tappable thing shrinks a little while pressed and springs back, so taps feel the same across the app.
+export function Spring({ onPress, style, children, scaleTo = 0.96, disabled, hitSlop, accessibilityLabel, accessibilityRole, accessibilityState, onLayout }: {
+  onPress?: () => void; style?: StyleProp<ViewStyle>; children: React.ReactNode; scaleTo?: number; disabled?: boolean; hitSlop?: number;
+  accessibilityLabel?: string; accessibilityRole?: any; accessibilityState?: any; onLayout?: (e: any) => void;
+}) {
+  const v = useRef(new Animated.Value(1)).current;
+  const to = (x: number, soft?: boolean) => Animated.spring(v, { toValue: x, useNativeDriver: true, speed: soft ? 18 : 40, bounciness: soft ? 10 : 0 }).start();
+  // Sizing and placement go on the outer touch area, looks go on the inner view that springs.
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, any>;
+  const outer: Record<string, any> = {};
+  const inner: Record<string, any> = {};
+  for (const k of Object.keys(flat)) (OUTER.has(k) ? outer : inner)[k] = flat[k];
+  if (outer.flex !== undefined || outer.width !== undefined || outer.alignSelf === 'stretch') inner.flexGrow = 1;
+  return (
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={hitSlop} onPressIn={() => to(scaleTo)} onPressOut={() => to(1, true)} onLayout={onLayout} style={outer}
+      accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole} accessibilityState={accessibilityState}>
+      <Animated.View style={[inner, { transform: [{ scale: v }] }]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
 /* ---------- Text ---------- */
 const TS = StyleSheet.create({
   display: { fontFamily: F.bold, fontSize: 30, lineHeight: 36, letterSpacing: -0.8, color: C.ink },
@@ -76,7 +100,8 @@ export function BigMoney({ value, size = 40, color = C.ink, sub, decimals = fals
   const base: TextStyle = { fontFamily: F.bold, fontSize: size, lineHeight: lh, color, letterSpacing: -size * 0.035, fontVariant: ['tabular-nums'] };
   const paise = String(Math.round((Math.abs(value) % 1) * 100)).padStart(2, '0');
   const neg = value < 0 && !hidden;
-  const rupee = <Text style={{ fontFamily: F.semi, fontSize: size * 0.52, lineHeight: size * 0.66, color: sub ?? color, opacity: sub ? 1 : 0.55, marginTop: size * 0.13, marginRight: size * 0.04 }}>₹</Text>;
+  // The rupee sign is the same size, weight and colour as the digits, everywhere.
+  const rupee = <Text style={[base, { marginRight: size * 0.03 }]}>₹</Text>;
   if (hidden) {
     return (
       <View style={[{ flexDirection: 'row', alignItems: 'center', height: lh }, style]}>
@@ -153,12 +178,11 @@ export function IconBtn({ Icon, onPress, label, size = 40, tone = 'light', dot }
   const bg = tone === 'light' ? C.surface : tone === 'ghost' ? C.mist : 'rgba(255,255,255,0.16)';
   const fg = tone === 'dark' ? '#fff' : C.ink;
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={() => { tap(); onPress?.(); }} hitSlop={6}
-      style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] },
-        tone === 'light' && shadow]}>
-      <Icon size={size * 0.46} color={fg} strokeWidth={2} />
+    <Spring accessibilityLabel={label} accessibilityRole="button" onPress={() => { tap(); onPress?.(); }} hitSlop={6} scaleTo={0.9}
+      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, tone === 'light' && shadow]}>
+      <Icon size={size * 0.46} color={fg} strokeWidth={2.1} />
       {dot && <View style={{ position: 'absolute', top: size * 0.22, right: size * 0.24, width: 7, height: 7, borderRadius: 4, backgroundColor: C.down, borderWidth: 1.5, borderColor: '#fff' }} />}
-    </Pressable>
+    </Spring>
   );
 }
 
@@ -167,32 +191,25 @@ export function Button({ title, onPress, kind = 'primary', size = 'lg', Icon, st
 }) {
   const h = size === 'lg' ? 48 : size === 'md' ? 40 : 32;
   const accent = color ?? C.navy;
-  const bg = kind === 'primary' ? accent : kind === 'tonal' ? C.mist : kind === 'danger' ? C.downBg : kind === 'ghost' ? 'transparent' : kind === 'white' ? '#fff' : C.surface;
+  // primary: solid accent. tonal: soft navy. outline: white with a clear navy border. danger: white with a red border and red text.
+  const bg = kind === 'primary' ? accent : kind === 'tonal' ? '#E6EAF5' : kind === 'ghost' ? 'transparent' : '#fff';
   const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? C.down : accent;
+  const border = kind === 'outline' ? { borderWidth: 1.5, borderColor: '#B9C3DE' } : kind === 'danger' ? { borderWidth: 1.5, borderColor: C.down } : null;
   return (
-    <Pressable disabled={disabled} accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress?.(); }}
-      style={({ pressed }) => [{ height: h, borderRadius: size === 'sm' ? 10 : 14, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-        paddingHorizontal: size === 'sm' ? 12 : size === 'md' ? 14 : 18, opacity: disabled ? 0.4 : pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
-        kind === 'outline' && { borderWidth: 1.5, borderColor: C.line }, style]}>
-      {Icon && <Icon size={size === 'sm' ? 14 : 17} color={fg} strokeWidth={2.3} />}
+    <Spring disabled={disabled} accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress?.(); }} scaleTo={0.97}
+      style={[{ height: h, borderRadius: size === 'sm' ? 10 : 14, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+        paddingHorizontal: size === 'sm' ? 12 : size === 'md' ? 14 : 18, opacity: disabled ? 0.4 : 1 }, border, style]}>
+      {Icon && <Icon size={size === 'sm' ? 14 : 17} color={fg} strokeWidth={2.4} />}
       <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.bold, fontSize: size === 'lg' ? 15 : size === 'md' ? 13.5 : 12.5, color: fg, letterSpacing: -0.1 }}>{title}</Text>
-    </Pressable>
+    </Spring>
   );
 }
 
-export function Segmented<K extends string>({ items, value, onChange, style }: { items: [K, string, LucideIcon?][]; value: K; onChange: (k: K) => void; style?: StyleProp<ViewStyle> }) {
+// A choice between a few options, shown as chips (used in place of segmented tabs).
+export function Choice<K extends string>({ items, value, onChange, style }: { items: [K, string, LucideIcon?][]; value: K; onChange: (k: K) => void; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ flexDirection: 'row', backgroundColor: '#E6E9F1', borderRadius: 14, padding: 3 }, style]}>
-      {items.map(([k, label, Icon]) => {
-        const on = k === value;
-        return (
-          <Pressable key={k} onPress={() => { tap(); onChange(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label || k}
-            style={[{ flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }, on && { backgroundColor: C.surface, ...shadow }]}>
-            {Icon && <Icon size={15} color={on ? C.ink : C.ink3} strokeWidth={2.2} />}
-            {label ? <Text style={{ fontFamily: F.semi, fontSize: 13, color: on ? C.ink : C.ink3 }}>{label}</Text> : null}
-          </Pressable>
-        );
-      })}
+    <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>
+      {items.map(([k, label, Icon]) => <Chip key={k} label={label} Icon={Icon} on={k === value} onPress={() => onChange(k)} />)}
     </View>
   );
 }
@@ -200,9 +217,9 @@ export function Segmented<K extends string>({ items, value, onChange, style }: {
 export function Chip({ label, sub, on, onPress, Icon, color, onRemove }: { label: string; sub?: string; on?: boolean; onPress?: () => void; Icon?: LucideIcon; color?: string; onRemove?: () => void }) {
   const accent = color ?? C.navy;
   return (
-    <Pressable onPress={() => { tap(); onPress?.(); }} accessibilityRole="button" accessibilityState={{ selected: !!on }} accessibilityLabel={label}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: sub ? 40 : 34, paddingHorizontal: 12, paddingVertical: 5, borderRadius: sub ? 12 : 17, borderWidth: 1,
-        borderColor: on ? accent : C.line, backgroundColor: on ? accent : C.surface, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+    <Spring onPress={() => { tap(); onPress?.(); }} accessibilityRole="button" accessibilityState={{ selected: !!on }} accessibilityLabel={label} scaleTo={0.94}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: sub ? 42 : 34, paddingHorizontal: 12, paddingVertical: 5, borderRadius: sub ? 14 : 17, borderWidth: 1,
+        borderColor: on ? accent : '#DDE2EC', backgroundColor: on ? accent : C.surface }}>
       {on && !Icon && !onRemove ? <Check size={13} color="#fff" strokeWidth={3} /> : null}
       {Icon && <Icon size={14} color={on ? '#fff' : accent} strokeWidth={2.3} />}
       <View>
@@ -214,7 +231,7 @@ export function Chip({ label, sub, on, onPress, Icon, color, onRemove }: { label
           <X size={13} color={on ? '#fff' : C.ink2} strokeWidth={2.6} />
         </Pressable>
       ) : null}
-    </Pressable>
+    </Spring>
   );
 }
 
@@ -329,7 +346,7 @@ export function Field({ label, value, onChangeText, placeholder, secure, numeric
     <View style={{ paddingTop: 2 }}>
       <Text style={{ fontFamily: F.semi, fontSize: 11.5, letterSpacing: 0.2, color: error ? C.down : focus ? C.navy : C.ink3 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
-        {prefix ? <Text style={{ fontFamily: F.bold, fontSize: 16, color: active ? C.ink : C.ink3, marginRight: 4 }}>{prefix}</Text> : null}
+        {prefix ? <Text style={{ fontFamily: F.semi, fontSize: 16, color: active ? C.ink : C.ink3, marginRight: 3 }}>{prefix}</Text> : null}
         <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#B8BDCC" secureTextEntry={secure} maxLength={maxLength}
           autoFocus={autoFocus} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
           keyboardType={keyboard ?? (numeric ? 'number-pad' : 'default')} autoCapitalize={caps ?? (numeric || secure || keyboard === 'email-address' ? 'none' : 'words')}
@@ -487,28 +504,30 @@ export function UnderlineTabs<K extends string>({ items, value, onChange, style 
 /* ---------- Filter pills ---------- */
 export function DropPill({ label, onPress, dark, Icon }: { label: string; onPress: () => void; dark?: boolean; Icon?: LucideIcon }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: Icon ? 10 : 14, paddingRight: 10, borderRadius: 17,
-        backgroundColor: dark ? C.ink : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-      {Icon && <Icon size={14} color={dark ? '#fff' : C.ink} strokeWidth={2.3} />}
-      <Text style={{ fontFamily: F.bold, fontSize: 13, color: dark ? '#fff' : C.ink }}>{label}</Text>
-      <ChevronDown size={15} color={dark ? 'rgba(255,255,255,0.7)' : C.ink2} strokeWidth={2.4} />
-    </Pressable>
+    <View style={{ alignSelf: 'flex-start' }}>
+      <Spring accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }} scaleTo={0.95}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: Icon ? 11 : 14, paddingRight: 10, borderRadius: 17,
+          backgroundColor: dark ? 'rgba(255,255,255,0.14)' : C.surface, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.18)' : '#DDE2EC' }}>
+        {Icon && <Icon size={14} color={dark ? '#fff' : C.navy} strokeWidth={2.4} />}
+        <Text style={{ fontFamily: F.bold, fontSize: 13, color: dark ? '#fff' : C.ink }}>{label}</Text>
+        <ChevronDown size={15} color={dark ? 'rgba(255,255,255,0.8)' : C.ink2} strokeWidth={2.4} />
+      </Spring>
+    </View>
   );
 }
 
 export function FilterBtn({ count, onPress }: { count: number; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={count ? `Filters, ${count} on` : 'Filters'} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 13, backgroundColor: count ? C.navy : C.surface, borderWidth: count ? 0 : 1, borderColor: C.line,
-        alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+    <Spring accessibilityRole="button" accessibilityLabel={count ? `Filters, ${count} on` : 'Filters'} onPress={() => { tap(); onPress(); }} scaleTo={0.9}
+      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: count ? C.navy : C.surface, borderWidth: count ? 0 : 1, borderColor: C.border,
+        alignItems: 'center', justifyContent: 'center' }}>
       <SlidersHorizontal size={17} color={count ? '#fff' : C.ink} strokeWidth={2.3} />
       {count ? (
         <View style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.down, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: F.bold, fontSize: 9.5, color: '#fff' }}>{count}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </Spring>
   );
 }
 
@@ -526,7 +545,7 @@ export function Stat({ label, value, tone, sub }: { label: string; value: string
 export function Empty({ Icon, title, sub, action, onAction }: { Icon: LucideIcon; title: string; sub?: string; action?: string; onAction?: () => void }) {
   return (
     <View style={{ alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 }}>
-      <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={24} color={C.navy} strokeWidth={2} />
       </View>
       <T v="title" style={{ marginTop: 12, textAlign: 'center' }}>{title}</T>

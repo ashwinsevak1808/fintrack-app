@@ -56,7 +56,7 @@ export function StartMonthScreen({ navigation, route }: any) {
         <Header title="New month" onBack={() => navigation.goBack()} close />
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 22, padding: 18 }}>
+        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 18 }}>
           <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{from ? `Carrying forward from ${monthLabel(from)}` : 'First record'}</Text>
           <Text style={{ fontFamily: F.bold, fontSize: 24, color: '#fff', letterSpacing: -0.5, marginTop: 4 }}>Start {monthLabel(month)}</Text>
           <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>

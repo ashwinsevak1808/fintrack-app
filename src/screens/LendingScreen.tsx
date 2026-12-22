@@ -5,7 +5,7 @@ import { Loan } from '../types';
 import { C } from '../theme';
 import { fmtDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
-import { Avatar, BigMoney, Button, Card, Divider, Field, Header, IconCircle, Pill, Row, Screen, Section, Segmented, Sheet, Bar, T, useRupees } from '../ui/kit';
+import { Avatar, BigMoney, Button, Card, Divider, Field, Header, IconCircle, Pill, Row, Screen, Section, Choice, Sheet, Bar, T, useRupees } from '../ui/kit';
 
 const SUGGEST_ID = 'seed-12';
 
@@ -147,7 +147,7 @@ export function LendingScreen({ navigation }: any) {
 
       <Sheet visible={borrow} onClose={() => setBorrow(false)}>
         <T v="h2">New record</T>
-        <Segmented items={[['borrowed', 'I borrowed'], ['lent', 'I lent']]} value={bDir} onChange={setBDir} style={{ marginTop: 14 }} />
+        <Choice items={[['borrowed', 'I borrowed'], ['lent', 'I lent']]} value={bDir} onChange={setBDir} style={{ marginTop: 14 }} />
         <View style={{ gap: 10, marginTop: 12 }}>
           <Field label={bDir === 'borrowed' ? 'From' : 'To'} value={bName} onChangeText={setBName} placeholder="Name" />
           <Field label="Amount" value={bAmt} onChangeText={(v) => setBAmt(v.replace(/[^\d]/g, ''))} placeholder="0" numeric />

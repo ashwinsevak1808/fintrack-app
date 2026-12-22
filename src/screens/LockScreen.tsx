@@ -24,7 +24,7 @@ function Dot({ filled, ok }: { filled: boolean; ok: boolean }) {
 function Key({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [{ flex: 1, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.mist : C.surface, transform: [{ scale: pressed ? 0.95 : 1 }] },
+      style={({ pressed }) => [{ flex: 1, height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.mist : C.surface, transform: [{ scale: pressed ? 0.95 : 1 }] },
         shadow]}>
       {children}
     </Pressable>

@@ -48,7 +48,7 @@ export function HomeScreen({ navigation }: any) {
   const quick = (Icon: LucideIcon, label: string, onPress: () => void) => (
     <Pressable key={label} onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={19} color={C.navy} strokeWidth={2.3} />
       </View>
       <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: C.ink }}>{label}</Text>
@@ -81,7 +81,7 @@ export function HomeScreen({ navigation }: any) {
         <Rise>
           <Pressable onPress={() => { tap(); start(today); }} accessibilityRole="button"
             style={({ pressed }) => [card, { marginTop: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
               <CalendarPlus size={19} color="#fff" strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -94,7 +94,7 @@ export function HomeScreen({ navigation }: any) {
       )}
 
       <Rise delay={40}>
-        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 18, marginTop: 12, overflow: 'hidden' }}>
+        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 18, marginTop: 12, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -90, top: -110, backgroundColor: 'rgba(130,150,255,0.14)' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.72)' }}>Bank balance · {monthName(m)}</Text>

@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import { budgetAlert } from '../lib/notify';
-import { ScrollView, Text, TextInput, TextStyle, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { AccountId, CatId, EntryType } from '../types';
 import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
-import { C, F, PALETTE } from '../theme';
+import { C, F, card } from '../theme';
 import { allocRow, isActive, monthPlan } from '../lib/calc';
 import { iconOf } from '../lib/icons';
 import { addDays, inr, monthKey, relDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
-import { Button, Chip, Header, IconBtn, Keypad, Sheet, SwipeToConfirm, T, UnderlineTabs, useRupees } from '../ui/kit';
+import { Button, Chip, Field, Header, IconBtn, Label, Sheet, T, UnderlineTabs, inputStyle, useRupees } from '../ui/kit';
 import { CAT_ICON } from '../ui/parts';
 
 const MAX = 99999999;
@@ -48,14 +47,17 @@ export function AddEntryScreen({ navigation, route }: any) {
     setCat(t === 'in' ? 'salary' : t === 'transfer' ? 'transfer' : 'other');
   };
 
-  const onKey = (k: string) => {
-    if (k === 'del') return setAmount((a) => a.slice(0, -1));
-    if (k === '.' && (amount.includes('.') || !amount)) return;
-    if (amount.includes('.') && amount.split('.')[1].length >= 2) return;
-    const next = amount === '0' && k !== '.' ? k : amount + k;
-    if (Number(next) > MAX) return;
-    setAmount(next);
+  // Typed on the phone's own keyboard. Keeps digits and one decimal point (2 places), shown with Indian commas.
+  const onAmount = (t: string) => {
+    let raw = t.replace(/[^0-9.]/g, '');
+    const dot = raw.indexOf('.');
+    if (dot >= 0) raw = raw.slice(0, dot + 1) + raw.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+    raw = raw.replace(/^0+(?=\d)/, '');
+    if (Number(raw || 0) > MAX) return;
+    setAmount(raw);
   };
+  const shown = amount ? inr(Math.floor(Number(amount.split('.')[0] || 0))) + (amount.includes('.') ? '.' + amount.split('.')[1] : '') : '';
+  const [focus, setFocus] = useState(false);
 
   const needsPerson = type === 'lent';
   const ready = value > 0 && !!account && (!needsPerson || person.trim().length > 0) && (type !== 'transfer' || !!toAcc);
@@ -85,25 +87,45 @@ export function AddEntryScreen({ navigation, route }: any) {
 
   const reset = () => { if (editing) { navigation.goBack(); return; } setAmount(''); setTitle(''); setPerson(''); setNote(''); setDone(null); };
 
-  const inputStyle: TextStyle = { fontFamily: F.semi, fontSize: 15, color: C.ink, height: 44, paddingHorizontal: 2, borderBottomWidth: 1.5, borderBottomColor: C.line, outlineStyle: 'none' } as unknown as TextStyle;
+  const saveLabel = !value ? 'Enter an amount' : needsPerson && !person.trim() ? 'Add who you lent to'
+    : editing ? 'Save changes' : type === 'in' ? 'Save income' : type === 'transfer' ? 'Save transfer' : type === 'lent' ? 'Save loan' : 'Save expense';
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingHorizontal: 20 }}>
           <Header title={editing ? 'Edit entry' : 'New entry'} onBack={() => navigation.goBack()} close />
           <UnderlineTabs items={[['out', 'Expense'], ['in', 'Income'], ['transfer', 'Transfer'], ['lent', 'Lent']]} value={type} onChange={switchType} style={{ marginTop: 2 }} />
         </View>
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={[card, { padding: 16 }]}>
+            <Label style={{ marginBottom: 2, color: focus ? C.navy : C.ink3 }}>Amount</Label>
+            <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: focus ? C.navy : C.line, paddingBottom: 4 }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 38, color: value ? C.ink : C.ink3, letterSpacing: -1, marginRight: 4 }}>₹</Text>
+              <TextInput value={shown} onChangeText={onAmount} placeholder="0" placeholderTextColor="#C2C8D6" keyboardType="decimal-pad" autoFocus={!editing}
+                onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel="Amount" returnKeyType="done"
+                style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 38, color: C.ink, letterSpacing: -1, paddingVertical: 2, fontVariant: ['tabular-nums'] }]} />
+            </View>
+            {isOut && value > 0 && budget > 0 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
+                {leftAfter < 0 ? <AlertTriangle size={14} color={C.down} /> : <CheckCircle2 size={14} color={C.up} />}
+                <T v="caption" style={{ color: leftAfter < 0 ? C.down : C.up, flex: 1 }}>
+                  {leftAfter < 0 ? `Goes ${rs(-leftAfter)} over ${row?.a.name}` : `${rs(leftAfter)} left in ${row?.a.name} after this`}
+                </T>
+              </View>
+            ) : null}
+          </View>
+
           <View>
-            <T v="caption" style={{ marginBottom: 8 }}>{type === 'transfer' ? 'From' : type === 'in' ? 'Into' : 'Paid from'}</T>
+            <Label>{type === 'transfer' ? 'From' : type === 'in' ? 'Into' : 'Paid from'}</Label>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {accounts.map((a) => <Chip key={a.id} label={a.name} sub={a.type} on={a.id === account} onPress={() => setAccount(a.id)} />)}
             </View>
             {type === 'transfer' && (
               <>
-                <T v="caption" style={{ marginTop: 12, marginBottom: 8 }}>To</T>
+                <Label style={{ marginTop: 14 }}>To</Label>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {accounts.filter((a) => a.id !== account).map((a) => <Chip key={a.id} label={a.name} sub={a.type} on={a.id === toAcc} onPress={() => setToAccount(a.id)} />)}
                 </View>
@@ -113,62 +135,44 @@ export function AddEntryScreen({ navigation, route }: any) {
 
           {isOut && (
             <View>
-              <T v="caption" style={{ marginBottom: 8 }}>Allocation</T>
+              <Label>Allocation</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {choices.map((a) => <Chip key={a.id} label={a.name} Icon={iconOf(a.icon)} on={a.id === alloc} onPress={() => setAlloc(a.id)} />)}
               </View>
-              {value > 0 && budget > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
-                  {leftAfter < 0 ? <AlertTriangle size={14} color={C.down} /> : <CheckCircle2 size={14} color={C.up} />}
-                  <T v="caption" style={{ color: leftAfter < 0 ? C.down : C.up }}>
-                    {leftAfter < 0 ? `Goes ${rs(-leftAfter)} over ${row?.a.name}` : `${rs(leftAfter)} left in ${row?.a.name} after this`}
-                  </T>
-                </View>
-              )}
             </View>
           )}
 
           {(type === 'out' || type === 'in') && (
             <View>
-              <T v="caption" style={{ marginBottom: 8 }}>Category</T>
+              <Label>Category</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {(type === 'in' ? IN_CATS : OUT_CATS).map((c) => <Chip key={c} label={CATS[c].name} Icon={CAT_ICON[c]} on={c === cat} onPress={() => setCat(c)} />)}
               </View>
             </View>
           )}
 
-          <View style={{ gap: 8 }}>
-            {type !== 'lent' && <TextInput value={title} onChangeText={setTitle} placeholder={type === 'in' ? 'Source, e.g. April salary' : 'What was it for?'} placeholderTextColor={C.ink3} style={inputStyle} />}
+          <View style={{ gap: 18 }}>
+            {type !== 'lent' && <Field label={type === 'in' ? 'Source' : 'What was it for?'} value={title} onChangeText={setTitle} placeholder={type === 'in' ? 'e.g. April salary' : 'e.g. Groceries'} caps="sentences" />}
             {(type === 'lent' || (type === 'out' && cat === 'family')) && (
-              <TextInput value={person} onChangeText={setPerson} placeholder={type === 'lent' ? 'Lent to (name)' : 'Family member (optional)'} placeholderTextColor={C.ink3} style={inputStyle} />
+              <Field label={type === 'lent' ? 'Lent to' : 'Family member (optional)'} value={person} onChangeText={setPerson} placeholder="Name" />
             )}
-            <TextInput value={note} onChangeText={setNote} placeholder="Note (optional)" placeholderTextColor={C.ink3} style={inputStyle} />
+            <Field label="Note (optional)" value={note} onChangeText={setNote} caps="sentences" />
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 6, height: 52 }}>
-            <IconBtn Icon={ChevronLeft} label="Previous day" tone="ghost" size={36} onPress={() => setDate(addDays(date, -1))} />
-            <View style={{ alignItems: 'center' }}>
-              <T v="caption">Date</T>
+          <View>
+            <Label>Date</Label>
+            <View style={[card, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingHorizontal: 6, height: 52 }]}>
+              <IconBtn Icon={ChevronLeft} label="Previous day" tone="ghost" size={36} onPress={() => setDate(addDays(date, -1))} />
               <T v="title">{relDay(date)}</T>
+              <IconBtn Icon={ChevronRight} label="Next day" tone="ghost" size={36} onPress={() => date < todayISO() && setDate(addDays(date, 1))} />
             </View>
-            <IconBtn Icon={ChevronRight} label="Next day" tone="ghost" size={36} onPress={() => date < todayISO() && setDate(addDays(date, 1))} />
           </View>
         </ScrollView>
 
-        <LinearGradient colors={['#2E4282', '#18224D']} style={{ borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 16 }}>
-          <SafeAreaView edges={['bottom']}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', minHeight: 54 }}>
-              <Text style={{ fontFamily: F.reg, fontSize: 22, color: 'rgba(255,255,255,0.55)', marginTop: 8, marginRight: 4 }}>₹</Text>
-              <Text style={{ fontFamily: F.bold, fontSize: 44, lineHeight: 52, color: value ? '#fff' : 'rgba(255,255,255,0.35)', letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>
-                {amount ? inr(Math.floor(value)) + (amount.includes('.') ? '.' + amount.split('.')[1] : '') : '0'}
-              </Text>
-            </View>
-            <View style={{ marginTop: 4 }}><Keypad onKey={onKey} dark decimal /></View>
-            <View style={{ marginTop: 8, marginBottom: 12 }}>
-              <SwipeToConfirm label={!value ? 'Enter an amount' : needsPerson && !person.trim() ? 'Add who you lent to' : 'Swipe to save'} onConfirm={save} disabled={!ready} />
-            </View>
-          </SafeAreaView>
-        </LinearGradient>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border }}>
+          <Button title={saveLabel} Icon={ready ? CheckCircle2 : undefined} disabled={!ready} onPress={save} />
+        </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
 
       <Sheet visible={!!done} onClose={() => navigation.goBack()}>

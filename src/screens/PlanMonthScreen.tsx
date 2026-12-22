@@ -36,7 +36,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
         <Header title={`Plan ${monthName(month)}`} onBack={() => navigation.goBack()} close />
       </View>
 
-      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginHorizontal: 20, marginTop: 4, borderRadius: 22, padding: 16 }}>
+      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginHorizontal: 20, marginTop: 4, borderRadius: 20, padding: 16 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <View>
             <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{free < 0 ? 'Planned more than income by' : free === 0 ? 'Every rupee has a job' : 'Still to allocate'}</Text>
@@ -88,7 +88,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
                       <Minus size={15} color={C.ink} strokeWidth={2.6} />
                     </Pressable>
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: v ? C.navy : C.line, height: 34 }}>
-                      <Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink3, marginRight: 2 }}>₹</Text>
+                      <Text style={{ fontFamily: F.bold, fontSize: 16, color: v ? C.ink : C.ink3, marginRight: 2 }}>₹</Text>
                       <TextInput value={String(v)} keyboardType="number-pad" accessibilityLabel={`Amount for ${a.name}`} selectTextOnFocus
                         onChangeText={(t) => set(a.id, Number(t.replace(/\D/g, '') || 0))}
                         style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 16, color: C.ink, textAlign: 'center', paddingVertical: 0 }]} />

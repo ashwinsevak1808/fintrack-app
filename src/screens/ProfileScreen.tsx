@@ -50,7 +50,7 @@ export function ProfileScreen({ navigation }: any) {
   return (
     <Screen>
       <Header title="Profile" onBack={() => navigation.goBack()} />
-      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 22, padding: 16 }}>
+      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' }}>
             <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>{initials(s.profile.name)}</Text>

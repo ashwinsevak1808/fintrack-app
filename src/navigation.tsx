@@ -1,12 +1,12 @@
-import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { House, PieChart, Plus, ReceiptText, WalletCards } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { C, F } from './theme';
+import { C, F, float } from './theme';
 import { tap } from './ui/kit';
 import { useStore } from './store';
 import { syncSchedule } from './lib/notify';
@@ -40,37 +40,66 @@ const TABS: Record<string, { label: string; Icon: LucideIcon }> = {
   Wallet: { label: 'Wallet', Icon: WalletCards },
 };
 
-// Docked bar: full width, flush with the bottom edge, hairline on top.
+// Docked bar: full width, flush with the bottom edge. A navy line slides to the open tab on a spring,
+// the open tab's icon sits in a soft pill that springs in, and the + button rises out of the bar.
+function TabItem({ on, label, Icon, onPress }: { on: boolean; label: string; Icon: LucideIcon; onPress: () => void }) {
+  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => { Animated.spring(v, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 16, bounciness: 9 }).start(); }, [on]);
+  return (
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress}
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 64 }}>
+      <View style={{ width: 52, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={{ position: 'absolute', width: 52, height: 32, borderRadius: 16, backgroundColor: '#E6EAF5', opacity: v, transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }} />
+        <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }] }}>
+          <Icon size={21} color={on ? C.navy : '#8C94AB'} strokeWidth={on ? 2.4 : 2} />
+        </Animated.View>
+      </View>
+      <Text numberOfLines={1} style={{ fontFamily: on ? F.bold : F.semi, fontSize: 11, marginTop: 4, color: on ? C.navy : '#8C94AB' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const [w, setW] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const plus = useRef(new Animated.Value(0)).current;
+  const slot = (i: number) => (i < 2 ? i : i + 1); // the + button takes the middle slot
+  useEffect(() => {
+    if (!w) return;
+    const cell = (w - 8) / 5;
+    Animated.spring(x, { toValue: 4 + slot(state.index) * cell + cell / 2 - 14, useNativeDriver: true, speed: 14, bounciness: 8 }).start();
+  }, [state.index, w]);
+
   const item = (index: number) => {
     const route = state.routes[index];
     const { label, Icon } = TABS[route.name];
     const on = state.index === index;
     return (
-      <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}
-        onPress={() => {
-          const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!on && !e.defaultPrevented) { tap(); navigation.navigate(route.name); }
-        }}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 60 }}>
-        <View style={{ width: 48, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.mist : 'transparent' }}>
-          <Icon size={20} color={on ? C.navy : C.ink3} strokeWidth={on ? 2.4 : 2} />
-        </View>
-        <Text style={{ fontFamily: on ? F.bold : F.semi, fontSize: 10.5, marginTop: 3, color: on ? C.navy : C.ink3 }}>{label}</Text>
-      </Pressable>
+      <TabItem key={route.key} on={on} label={label} Icon={Icon} onPress={() => {
+        const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (!on && !e.defaultPrevented) { tap(); navigation.navigate(route.name); }
+      }} />
     );
   };
+  const press = (to: number) => Animated.spring(plus, { toValue: to, useNativeDriver: true, speed: 30, bounciness: to ? 0 : 12 }).start();
+
   return (
-    <View style={{ backgroundColor: C.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#DCE0EA', paddingBottom: insets.bottom, flexDirection: 'row', paddingHorizontal: 4 }}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={{ backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border, paddingBottom: insets.bottom, flexDirection: 'row', paddingHorizontal: 4 }}>
+      {w > 0 && <Animated.View style={{ position: 'absolute', top: -1, left: 0, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: C.navy, transform: [{ translateX: x }] }} />}
       {item(0)}
       {item(1)}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', height: 60 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="New entry" onPress={() => { tap(); navigation.getParent()?.navigate('Add'); }}
-          style={({ pressed }) => ({ width: 48, height: 40, borderRadius: 14, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }],
-            shadowColor: C.navy, shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 })}>
-          <Plus size={22} color="#fff" strokeWidth={2.6} />
+      <View style={{ flex: 1, alignItems: 'center', height: 64 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="New entry" onPressIn={() => press(1)} onPressOut={() => press(0)}
+          onPress={() => { tap(); navigation.getParent()?.navigate('Add'); }} style={{ marginTop: -20 }}>
+          <Animated.View style={[{ width: 58, height: 58, borderRadius: 29, borderWidth: 4, borderColor: C.surface, alignItems: 'center', justifyContent: 'center', backgroundColor: C.navy },
+            float, { shadowColor: C.navy, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+            { transform: [{ scale: plus.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }) }, { rotate: plus.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }]}>
+            <Plus size={24} color="#fff" strokeWidth={2.6} />
+          </Animated.View>
         </Pressable>
+        <Text style={{ fontFamily: F.semi, fontSize: 11, color: '#8C94AB', marginTop: 4 }}>Add</Text>
       </View>
       {item(2)}
       {item(3)}

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowLeftRight, Briefcase, CalendarDays, CreditCard, Landmark, Lock, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
+  ArrowLeftRight, Briefcase, CalendarDays, ChevronDown, ChevronRight, CreditCard, Landmark, Lock, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { Allocation, BankCard, CardTheme, CatId, Tx } from '../types';
@@ -245,7 +245,7 @@ export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; hei
   if (compactView) return <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height, borderRadius: 8 }} />;
   return (
     <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={{ height, borderRadius: 22, padding: 18, justifyContent: 'space-between', overflow: 'hidden', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#DCE2EE' }}>
+      style={{ height, borderRadius: 20, padding: 18, justifyContent: 'space-between', overflow: 'hidden', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#DCE2EE' }}>
       <LinearGradient colors={[dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.6 }} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', width: 320, height: 320, borderRadius: 160, right: -150, bottom: -190, borderWidth: 40, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.05)' }} />
       <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -110, bottom: -120, borderWidth: 26, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.04)' }} />
@@ -310,3 +310,83 @@ export function WeekBars({ weeks, color = C.navy }: { weeks: { label: string; va
 }
 
 export const hairline = StyleSheet.hairlineWidth;
+
+/* ---------- Spending tree ---------- */
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
+const springLayout = () => LayoutAnimation.configureNext({ duration: 320, update: { type: 'spring', springDamping: 0.78 }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
+
+const SHOW = 3;
+// Where an allocation's money went: each category is a branch, its entries hang off it, biggest first.
+export function SpendTree({ tx, onOpen }: { tx: Tx[]; onOpen: (t: Tx) => void }) {
+  const rs = useRupees();
+  const out = tx.filter((t) => t.dir === 'out');
+  const total = out.reduce((x, t) => x + t.amount, 0);
+  const groups = Object.entries(out.reduce<Record<string, Tx[]>>((g, t) => { (g[t.cat] ||= []).push(t); return g; }, {}))
+    .map(([cat, items]) => ({ cat: cat as CatId, items: items.sort((a, b) => b.amount - a.amount), sum: items.reduce((x, t) => x + t.amount, 0) }))
+    .sort((a, b) => b.sum - a.sum);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [more, setMore] = useState<Record<string, boolean>>({});
+  if (!out.length) return null;
+
+  return (
+    <View>
+      {groups.map((g, gi) => {
+        const Icon = CAT_ICON[g.cat];
+        const open = !closed[g.cat];
+        const list = more[g.cat] ? g.items : g.items.slice(0, SHOW);
+        const hidden = g.items.length - list.length;
+        const pct = total ? (g.sum / total) * 100 : 0;
+        const rows = [...list.map((t) => ({ t })), ...(hidden > 0 || more[g.cat] && g.items.length > SHOW ? [{ t: null as Tx | null }] : [])];
+        return (
+          <View key={g.cat} style={{ marginTop: gi ? 6 : 0 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${CATS[g.cat].name}, ${open ? 'collapse' : 'expand'}`}
+              onPress={() => { tap(); springLayout(); setClosed((c) => ({ ...c, [g.cat]: open })); }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
+              <IconCircle Icon={Icon} size={38} square />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <T v="title" numberOfLines={1} style={{ flexShrink: 1 }}>{CATS[g.cat].name}</T>
+                  {open ? <ChevronDown size={15} color={C.ink3} strokeWidth={2.4} /> : <ChevronRight size={15} color={C.ink3} strokeWidth={2.4} />}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 }}>
+                  <View style={{ flex: 1 }}><Bar pct={pct} height={5} /></View>
+                  <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: C.ink2, width: 36, textAlign: 'right' }}>{Math.round(pct)}%</Text>
+                </View>
+              </View>
+              <View style={{ alignItems: 'flex-end', minWidth: 72 }}>
+                <Amt style={{ fontFamily: F.bold, fontSize: 15, color: C.ink }}>{rs(g.sum)}</Amt>
+                <T v="caption">{g.items.length} {g.items.length === 1 ? 'entry' : 'entries'}</T>
+              </View>
+            </Pressable>
+            {open && rows.map(({ t }, i) => {
+              const last = i === rows.length - 1;
+              return (
+                <View key={t?.id ?? 'more'} style={{ flexDirection: 'row', marginLeft: 18 }}>
+                  <View style={{ width: 22 }}>
+                    <View style={{ position: 'absolute', left: 0, top: 0, height: last ? '50%' : '100%', width: 1.5, backgroundColor: '#D5DBE8' }} />
+                    <View style={{ position: 'absolute', left: 0, top: '50%', width: 14, height: 1.5, backgroundColor: '#D5DBE8' }} />
+                  </View>
+                  {t ? (
+                    <Pressable onPress={() => { tap(); onOpen(t); }} accessibilityRole="button" accessibilityLabel={t.title}
+                      style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, opacity: pressed ? 0.6 : 1 })}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: C.ink }} numberOfLines={1}>{t.title}</Text>
+                        <T v="caption" numberOfLines={1}>{fmtDay(t.date)}{t.person && t.person !== t.title ? ` · ${t.person}` : ''}{t.note ? ` · ${t.note}` : ''}</T>
+                      </View>
+                      <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(t.amount)}</Amt>
+                    </Pressable>
+                  ) : (
+                    <Pressable onPress={() => { tap(); springLayout(); setMore((m) => ({ ...m, [g.cat]: !m[g.cat] })); }} accessibilityRole="button"
+                      style={{ flex: 1, paddingVertical: 10 }}>
+                      <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.navy }}>{more[g.cat] ? 'Show less' : `View ${hidden} more`}</Text>
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        );
+      })}
+    </View>
+  );
+}

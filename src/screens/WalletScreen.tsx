@@ -8,7 +8,7 @@ import { C, F, float, shadow } from '../theme';
 import { accountMonth } from '../lib/calc';
 import { compact, monthLabel, uid } from '../lib/format';
 import { useStore } from '../store';
-import { Button, Card, Chip, Divider, Empty, Field, IconBtn, IconCircle, Label, Screen, Segmented, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
+import { Button, Card, Chip, Divider, Empty, Field, IconBtn, IconCircle, Label, Screen, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
 import { CARD_H, CardFace, cardColors } from '../ui/parts';
 import { AccountSheet } from './AccountScreen';
 
@@ -70,7 +70,7 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
             : { transform: [{ translateY: y }, { scale }], opacity: k === 2 ? Animated.add(0.55, Animated.multiply(progress, 0.45)) : 1 };
           return (
             <Animated.View key={card.id + ':' + k} {...(isFront ? pan.panHandlers : {})}
-              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 22 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.2 : 0.1 }, style]}>
+              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 20 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.2 : 0.1 }, style]}>
               <CardFace c={card} />
             </Animated.View>
           );
@@ -135,6 +135,7 @@ export function WalletScreen({ navigation, route }: any) {
   const rs = useRupees();
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'cards');
   const [view, setView] = useState<'stack' | 'list'>('stack');
+  const [viewSheet, setViewSheet] = useState(false);
   const [remove, setRemove] = useState<BankCard | null>(null);
   const [idEdit, setIdEdit] = useState<PayId | null>(null);
   const [idNew, setIdNew] = useState(false);
@@ -152,16 +153,19 @@ export function WalletScreen({ navigation, route }: any) {
 
   return (
     <Screen>
-      <TitleBar title="Wallet" sub={`${s.cards.length} cards · ${s.ids.length} IDs · ${accounts.length} banks`} right={<IconBtn Icon={Plus} label="Add" onPress={add} />} />
+      <TitleBar title="Wallet" sub={`${s.cards.length} cards · ${s.ids.length} IDs · ${accounts.length} banks`} right={
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {tab === 'cards' && s.cards.length > 0 && <IconBtn Icon={view === 'stack' ? Layers : List} label="Card view" onPress={() => setViewSheet(true)} />}
+          <IconBtn Icon={Plus} label="Add" onPress={add} />
+        </View>} />
       <UnderlineTabs value={tab} onChange={setTab} style={{ marginBottom: 16 }}
         items={[['cards', 'Cards', s.cards.length], ['ids', 'UPI & IDs', s.ids.length], ['accounts', 'Banks', accounts.length]]} />
 
       {tab === 'cards' && (
         <>
-          <Segmented items={[['stack', 'Stack', Layers], ['list', 'List', List]]} value={view} onChange={setView} style={{ marginBottom: 14 }} />
           {s.cards.length === 0 ? (
             <Pressable onPress={() => navigation.navigate('AddCard')}
-              style={{ height: CARD_H, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: '#C9D0E0', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              style={{ height: CARD_H, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9D0E0', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <Plus size={26} color={C.ink} strokeWidth={2.4} />
               <T v="title">Add your first card</T>
             </Pressable>
@@ -190,7 +194,7 @@ export function WalletScreen({ navigation, route }: any) {
               })}
             </Card>
           )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 16, backgroundColor: C.mist }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: C.mist }}>
             <ShieldCheck size={17} color={C.navy} strokeWidth={2.2} />
             <T v="caption" style={{ flex: 1, color: C.ink2 }}>Only the last 4 digits and expiry are kept. Full card numbers and CVV are never stored.</T>
           </View>
@@ -247,6 +251,20 @@ export function WalletScreen({ navigation, route }: any) {
           <Button title="Cancel" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setRemove(null)} />
           <Button title="Remove" size="md" style={{ flex: 1 }} color={C.down} onPress={() => { s.removeCard(remove!.id); setRemove(null); }} />
         </View>
+      </Sheet>
+
+      <Sheet visible={viewSheet} onClose={() => setViewSheet(false)} title="Show cards as">
+        {([['stack', 'Card deck', 'Swipe through your cards one by one', Layers], ['list', 'List', 'Every card in one compact list', List]] as const).map(([k, t, sub, I], i) => (
+          <View key={k}>
+            {i > 0 && <Divider inset={48} />}
+            <Pressable accessibilityRole="button" accessibilityLabel={t} onPress={() => { tap(); setView(k); setViewSheet(false); }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.6 : 1 })}>
+              <IconCircle Icon={I} size={36} square bg={view === k ? C.navy : C.mist} color={view === k ? '#fff' : C.navy} />
+              <View style={{ flex: 1 }}><T v="title">{t}</T><T v="caption">{sub}</T></View>
+              {view === k && <Check size={18} color={C.navy} strokeWidth={2.6} />}
+            </Pressable>
+          </View>
+        ))}
       </Sheet>
 
       <IdSheet item={idEdit} isNew={idNew} onClose={() => setIdEdit(null)} />

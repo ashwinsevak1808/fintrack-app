@@ -7,7 +7,7 @@ import { BankCard, CardTheme } from '../types';
 import { C } from '../theme';
 import { uid } from '../lib/format';
 import { useStore } from '../store';
-import { Button, Chip, Field, Header, Segmented, T, tap } from '../ui/kit';
+import { Button, Chip, Field, Header, Choice, T, tap } from '../ui/kit';
 import { CARD_THEMES, CardFace, cardColors } from '../ui/parts';
 
 const BANKS = ['ICICI Bank', 'SBI', 'HDFC Bank', 'Axis Bank', 'Kotak', 'IDFC First'];
@@ -67,7 +67,7 @@ export function AddCardScreen({ navigation, route }: any) {
           </ScrollView>
         </View>
 
-        <Segmented items={[['Debit', 'Debit'], ['Credit', 'Credit']]} value={c.kind} onChange={(k) => set({ kind: k })} />
+        <Choice items={[['Debit', 'Debit'], ['Credit', 'Credit']]} value={c.kind} onChange={(k) => set({ kind: k })} />
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Field label="Last 4 digits" value={c.last4} onChangeText={(v) => set({ last4: v.replace(/\D/g, '').slice(0, 4) })} placeholder="1234" numeric /></View>
