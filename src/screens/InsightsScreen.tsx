@@ -9,7 +9,7 @@ import { C, F } from '../theme';
 import { Range, dailyCumulative, inRange, monthPlan, monthSeries, summary, weekly } from '../lib/calc';
 import { compact, daysIn, dayOf, fmtDay, fyLabel, fyMonths, fyStartYear, monthKey, monthLabel, monthShort, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees } from '../ui/kit';
+import { Amt, Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees } from '../ui/kit';
 import { BarChart, Donut, Legend, LineChart } from '../ui/charts';
 import { MonthFilter } from '../ui/parts';
 
@@ -138,7 +138,7 @@ export function InsightsScreen({ navigation }: any) {
                 <View key={c}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
                     <T v="title">{CATS[c].name}</T>
-                    <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(v)}</Text>
+                    <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(v)}</Amt>
                   </View>
                   <Bar pct={(v / catMax) * 100} color={C.navy} height={6} />
                 </View>
@@ -157,7 +157,7 @@ export function InsightsScreen({ navigation }: any) {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 }}>
                     <Text style={{ width: 24, fontFamily: F.bold, fontSize: 13, color: C.ink3 }}>{i + 1}</Text>
                     <View style={{ flex: 1 }}><T v="title" numberOfLines={1}>{t.title}</T><T v="caption">{fmtDay(t.date)}</T></View>
-                    <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(t.amount)}</Text>
+                    <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(t.amount)}</Amt>
                   </View>
                 </View>
               ))}
@@ -175,7 +175,7 @@ export function InsightsScreen({ navigation }: any) {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
                     <Avatar name={p} size={36} />
                     <View style={{ flex: 1 }}><T v="title">{p}</T>{v.note ? <T v="caption" numberOfLines={1}>{v.note}</T> : null}</View>
-                    <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(v.amount)}</Text>
+                    <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(v.amount)}</Amt>
                   </View>
                 </View>
               ))}

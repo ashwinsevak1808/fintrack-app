@@ -85,7 +85,7 @@ export function ProfileScreen({ navigation }: any) {
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Wallet} size={36} square />} title="Banks, cards & UPI" sub={`${s.accounts.filter((a) => !a.archived).length} accounts · ${s.cards.length} cards · ${s.ids.length} IDs`} chevron onPress={() => navigation.navigate('Wallet')} />
         <Divider inset={48} />
-        <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily log, month start and end, salary day" chevron onPress={() => navigation.navigate('Notifications')} />
+        <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily, month start and end, salary" chevron onPress={() => navigation.navigate('Notifications')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Excel, PDF and SMS (next build)" chevron onPress={() => navigation.navigate('Import')} />
       </Card>
@@ -93,7 +93,7 @@ export function ProfileScreen({ navigation }: any) {
       <Section title="Vault" action="Add" onAction={() => setAdding(true)} />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
         {s.vault.length === 0 ? (
-          <Row left={<IconCircle Icon={KeyRound} size={36} square />} title="Keep logins safe" sub="EPFO, net banking, demat. Locked behind your fingerprint." right={<Plus size={18} color={C.navy} />} onPress={() => setAdding(true)} />
+          <Row left={<IconCircle Icon={KeyRound} size={36} square />} title="Keep logins safe" sub="EPFO, net banking and demat logins" right={<Plus size={18} color={C.navy} />} onPress={() => setAdding(true)} />
         ) : s.vault.map((v, i) => (
           <View key={v.id}>
             {i > 0 && <Divider inset={48} />}
@@ -104,7 +104,7 @@ export function ProfileScreen({ navigation }: any) {
 
       <Section title="Security" />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
-        <Row left={<IconCircle Icon={Fingerprint} size={36} square />} title="Unlock with fingerprint" sub={bioOk ? 'Asks every time the app opens' : 'No fingerprint set up on this phone'}
+        <Row left={<IconCircle Icon={Fingerprint} size={36} square />} title="Unlock with fingerprint" sub={bioOk ? 'Asks every time the app opens' : 'Not set up on this phone'}
           right={<Toggle label="Unlock with fingerprint" value={s.bio && bioOk} onChange={s.setBio} />} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={EyeOff} size={36} square />} title="Hide amounts" sub="Masks every ₹ figure on screen" right={<Toggle label="Hide amounts" value={s.hidden} onChange={() => s.toggleHidden()} />} />
@@ -116,7 +116,7 @@ export function ProfileScreen({ navigation }: any) {
 
       <Section title="Data" />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
-        <Row left={<IconCircle Icon={RotateCcw} size={36} square bg={C.downBg} color={C.down} />} title="Reset to April sheet" sub="Removes entries and loans you added" chevron onPress={() => setConfirm('reset')} />
+        <Row left={<IconCircle Icon={RotateCcw} size={36} square bg={C.downBg} color={C.down} />} title="Reset to April sheet" sub="Removes what you added" chevron onPress={() => setConfirm('reset')} />
       </Card>
       <T v="caption" style={{ textAlign: 'center', marginTop: 20 }}>FinTrack 1.1 · everything stays on this phone</T>
 

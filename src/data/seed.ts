@@ -47,7 +47,7 @@ export const SEED_MONTHS = ['2026-04'];
 
 // Opening is 0 because the sheet's "Brought forward" entry already carries the ₹11,875 into April.
 export const SEED_ACCOUNTS: BankAccount[] = [
-  { id: 'icici', name: 'ICICI Bank', type: 'Salary', last4: '', role: 'Primary · salary', opening: 0, since: SINCE },
+  { id: 'icici', name: 'ICICI Bank', type: 'Salary', last4: '', role: 'Primary', opening: 0, since: SINCE },
   { id: 'sbi', name: 'SBI', type: 'Savings', last4: '', role: 'Secondary', opening: 0, since: SINCE },
 ];
 
@@ -70,8 +70,8 @@ export const INVEST_KINDS: Record<InvestKind, string> = {
 export const ID_KINDS: Record<IdKind, string> = { upi: 'UPI ID', wallet: 'Wallet', fastag: 'FASTag', other: 'Other' };
 
 export const SEED_CARDS: BankCard[] = [
-  { id: 'card-icici', bank: 'ICICI Bank', kind: 'Debit', network: '', last4: '', expiry: '', holder: '', theme: 'black' },
-  { id: 'card-sbi', bank: 'SBI', kind: 'Debit', network: '', last4: '', expiry: '', holder: '', theme: 'sky' },
+  { id: 'card-icici', bank: 'ICICI Bank', kind: 'Debit', network: '', last4: '', expiry: '', holder: '', theme: 'navy' },
+  { id: 'card-sbi', bank: 'SBI', kind: 'Debit', network: '', last4: '', expiry: '', holder: '', theme: 'silver' },
 ];
 
 export const CATS: Record<CatId, { name: string; color: string }> = {

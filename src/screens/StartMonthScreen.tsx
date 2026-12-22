@@ -5,10 +5,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight, Landmark } from 'lucide-react-native';
 import { C, F, PALETTE, shadow } from '../theme';
 import { accountMonth, allocRow, isActive } from '../lib/calc';
-import { inr, monthLabel, monthName } from '../lib/format';
+import { compact, inr, monthLabel, monthName } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
-import { Button, Card, Chip, Divider, Field, Header, Label, Section, T, thud, useRupees } from '../ui/kit';
+import { Amt, Button, Card, Chip, Divider, Field, Header, Label, Section, T, thud, useRupees } from '../ui/kit';
 import { AllocIcon } from '../ui/parts';
 
 export function StartMonthScreen({ navigation, route }: any) {
@@ -60,10 +60,10 @@ export function StartMonthScreen({ navigation, route }: any) {
           <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{from ? `Carrying forward from ${monthLabel(from)}` : 'First record'}</Text>
           <Text style={{ fontFamily: F.bold, fontSize: 24, color: '#fff', letterSpacing: -0.5, marginTop: 4 }}>Start {monthLabel(month)}</Text>
           <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
-            {[['In banks', bankTotal], ['In allocations', carryAlloc], ['To plan', planTotal]].map(([l, v]) => (
-              <View key={l as string} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 14, padding: 10 }}>
-                <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{l as string}</Text>
-                <Text style={{ fontFamily: F.bold, fontSize: 14, color: '#fff', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
+            {[['Banks', bankTotal], ['Allocations', carryAlloc], ['To plan', planTotal]].map(([l, v]) => (
+              <View key={l as string} style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 14, padding: 10 }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l as string}</Text>
+                <Amt style={{ fontFamily: F.bold, fontSize: 14, color: '#fff', marginTop: 3 }}>{(v as number) >= 1_00_000 && !s.hidden ? compact(v as number) : rs(v as number)}</Amt>
               </View>
             ))}
           </View>
@@ -93,19 +93,19 @@ export function StartMonthScreen({ navigation, route }: any) {
               {rows.map((r) => {
                 const over = r.left < 0;
                 return (
-                  <View key={r.a.id} style={[{ backgroundColor: C.surface, borderRadius: 18, padding: 14 }, shadow]}>
+                  <View key={r.a.id} style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 14 }, shadow]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                       <AllocIcon a={r.a} size={36} />
                       <View style={{ flex: 1 }}>
                         <T v="title">{r.a.name}</T>
                         <T v="caption">{over ? `Went over in ${monthName(from!)}` : `Left in ${monthName(from!)}`}</T>
                       </View>
-                      <Text style={{ fontFamily: F.bold, fontSize: 15, color: over ? C.down : C.up }}>{over ? '−' : '+'}{rs(Math.abs(r.left))}</Text>
+                      <Amt style={{ fontFamily: F.bold, fontSize: 15, color: over ? C.down : C.up }}>{over ? '−' : '+'}{rs(Math.abs(r.left))}</Amt>
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
                       <Chip label={over ? 'Carry the overspend' : `Carry into ${monthName(month)}`} on={!dest[r.a.id]} onPress={() => setDest((d) => ({ ...d, [r.a.id]: '' }))} />
                       {pots.map((p) => (
-                        <Chip key={p.id} label={over ? `Cover from ${p.name}` : `Move to ${p.name}`} Icon={iconOf(p.icon)} color={PALETTE[p.color].solid}
+                        <Chip key={p.id} label={over ? `Cover from ${p.name}` : `Move to ${p.name}`} Icon={iconOf(p.icon)}
                           on={dest[r.a.id] === p.id} onPress={() => setDest((d) => ({ ...d, [r.a.id]: p.id }))} />
                       ))}
                     </View>
@@ -126,7 +126,7 @@ export function StartMonthScreen({ navigation, route }: any) {
                   <T v="label" style={{ flex: 1 }} numberOfLines={1}>{s.allocs.find((a) => a.id === m.from)?.name}</T>
                   <ArrowRight size={14} color={C.ink3} />
                   <T v="label" style={{ flex: 1 }} numberOfLines={1}>{s.allocs.find((a) => a.id === m.to)?.name}</T>
-                  <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(m.amount)}</Text>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(m.amount)}</Amt>
                 </View>
               </View>
             ))}

@@ -12,7 +12,7 @@ import { compact, fmtDay, fyLabel, monthKey, monthLabel, monthShort, todayISO } 
 import { iconOf } from '../lib/icons';
 import { AllocRow } from '../lib/calc';
 import { useStore } from '../store';
-import { Avatar, Bar, Button, Chip, DropPill, IconCircle, Sheet, T, tap, useRupees } from './kit';
+import { Amt, Avatar, Bar, Button, Chip, DropPill, IconCircle, Sheet, T, tap, useRupees } from './kit';
 
 export const CAT_ICON: Record<CatId, LucideIcon> = {
   family: Users, emi: CreditCard, utility: Zap, invest: TrendingUp, other: ShoppingBag,
@@ -26,9 +26,9 @@ export const useAlloc = () => {
 
 export const KIND_LABEL = { spend: 'Spending', save: 'Savings', invest: 'Investment' } as const;
 
+// One look for every allocation icon: navy on mist. The allocation's own colour only shows as a small dot.
 export function AllocIcon({ a, size = 40 }: { a: Allocation; size?: number }) {
-  const p = PALETTE[a.color];
-  return <IconCircle Icon={iconOf(a.icon)} size={size} bg={p.soft} color={p.solid} square />;
+  return <IconCircle Icon={iconOf(a.icon)} size={size} bg={C.mist} color={C.navy} square />;
 }
 
 export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
@@ -39,7 +39,7 @@ export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
   const p = a ? PALETTE[a.color] : null;
   const left = t.person
     ? <Avatar name={t.person} />
-    : <IconCircle Icon={CAT_ICON[t.cat]} bg={isIn ? C.upBg : p?.soft ?? C.mist} color={isIn ? C.up : p?.solid ?? C.navy} square />;
+    : <IconCircle Icon={CAT_ICON[t.cat]} bg={isIn ? C.upBg : C.mist} color={isIn ? C.up : C.navy} square />;
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, opacity: pressed ? 0.6 : 1 })}>
       {left}
@@ -50,9 +50,9 @@ export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
           <T v="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{fmtDay(t.date)} · {a?.name ?? t.note ?? CATS[t.cat].name}</T>
         </View>
       </View>
-      <Text style={{ fontFamily: F.bold, fontSize: 15, color: isIn ? C.up : C.ink, fontVariant: ['tabular-nums'] }}>
+      <Amt style={{ fontFamily: F.bold, fontSize: 15, color: isIn ? C.up : C.ink }}>
         {isIn ? '+' : t.dir === 'transfer' ? '' : '−'}{rs(t.amount)}
-      </Text>
+      </Amt>
     </Pressable>
   );
 }
@@ -184,10 +184,10 @@ export function NewAllocCard({ onPress, width = 172 }: { onPress: () => void; wi
 /* Compact row for an allocation, used inside a card with dividers. */
 export function AllocItem({ r, onPress }: { r: AllocRow; onPress?: () => void }) {
   const rs = useRupees();
-  const p = PALETTE[r.a.color];
   const isPot = r.a.kind !== 'spend';
   const over = !isPot && r.left < 0;
-  const sub = isPot
+  const { hidden } = useStore();
+  const sub = hidden ? (isPot ? KIND_LABEL[r.a.kind] : r.avail ? `${Math.round(r.pct)}% used` : 'Not planned') : isPot
     ? `${r.planned ? `+${rs(r.planned)} this month` : 'Nothing added this month'}${r.carry ? ` · ${rs(r.carry)} before` : ''}`
     : `${rs(r.spent)} of ${rs(r.avail)}${r.carry ? ` · ${r.carry > 0 ? '+' : ''}${rs(r.carry)} carried` : ''}`;
   return (
@@ -200,11 +200,11 @@ export function AllocItem({ r, onPress }: { r: AllocRow; onPress?: () => void })
           <T v="caption" numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: F.bold, fontSize: 15, color: over ? C.down : C.ink, fontVariant: ['tabular-nums'] }}>{over ? '−' + rs(-r.left) : rs(r.left)}</Text>
+          <Amt style={{ fontFamily: F.bold, fontSize: 15, color: over ? C.down : C.ink }}>{over ? '−' + rs(-r.left) : rs(r.left)}</Amt>
           <T v="caption" style={{ color: over ? C.down : C.ink3 }}>{isPot ? 'balance' : over ? 'over' : 'left'}</T>
         </View>
       </View>
-      {!isPot && <View style={{ marginTop: 10, marginLeft: 50 }}><Bar pct={r.pct} color={over ? C.down : p.solid} track={C.mist} height={5} /></View>}
+      {!isPot && <View style={{ marginTop: 10, marginLeft: 50 }}><Bar pct={r.pct} color={over ? C.down : C.navy} track={C.mist} height={5} /></View>}
     </Pressable>
   );
 }
@@ -219,57 +219,67 @@ export function AllocListRow({ r, onPress }: { r: AllocRow; onPress?: () => void
 }
 
 /* Bank card visual, shared by the wallet and the add-card preview. */
-export const CARD_THEMES: CardTheme[] = ['black', 'silver', 'navy', 'indigo', 'violet', 'rose', 'orange', 'amber', 'emerald', 'teal', 'sky', 'slate'];
+export const CARD_THEMES: CardTheme[] = ['navy', 'silver', 'black', 'indigo', 'sky', 'slate', 'teal', 'emerald', 'violet', 'rose', 'orange', 'amber'];
+// Muted, deep gradients so every card looks like a real metal or plastic card, not a bright button.
+const CARD_GRAD: Record<CardTheme, [string, string]> = {
+  navy: ['#3A4F9A', '#141C42'], silver: ['#F2F5FA', '#BCC7DB'], black: ['#3A3D48', '#0D0F14'],
+  indigo: ['#5A64C9', '#232A73'], sky: ['#5E97CF', '#1D4A80'], slate: ['#768397', '#2C3442'],
+  teal: ['#2E9C92', '#0C524D'], emerald: ['#349B76', '#0E523C'], violet: ['#7C62CC', '#35237A'],
+  rose: ['#C95A72', '#6E1A30'], orange: ['#D97C4C', '#863417'], amber: ['#CFA14A', '#7E5310'],
+} as Record<CardTheme, [string, string]>;
 export function cardColors(t: CardTheme): [string, string, boolean] {
-  if (t === 'silver') return ['#FAFBFD', '#D3D9E5', false];
-  if (t === 'black') return ['#3A3A44', '#0B0B10', true];
-  const p = PALETTE[t];
-  return [p.a, p.b, true];
+  const g = CARD_GRAD[t] ?? CARD_GRAD.navy;
+  return [g[0], g[1], t !== 'silver'];
 }
 
-export const CARD_H = 206;
+function Dots({ color, n = 4, d = 6 }: { color: string; n?: number; d?: number }) {
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color }} />)}</View>;
+}
+
+export const CARD_H = 200;
 export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; height?: number; compactView?: boolean }) {
   const { profile } = useStore();
   const [a, b, dark] = cardColors(c.theme);
   const fg = dark ? '#fff' : C.ink;
-  const dim = dark ? 'rgba(255,255,255,0.66)' : C.ink2;
+  const dim = dark ? 'rgba(255,255,255,0.62)' : 'rgba(15,21,48,0.55)';
+  if (compactView) return <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height, borderRadius: 8 }} />;
   return (
     <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={{ height, borderRadius: compactView ? 8 : 24, padding: compactView ? 0 : 20, justifyContent: 'space-between', overflow: 'hidden', borderWidth: dark ? 0 : 1, borderColor: '#E1E6F0' }}>
-      {!compactView && (
-        <>
-          <View style={{ position: 'absolute', width: 300, height: 300, borderRadius: 150, right: -120, bottom: -170, borderWidth: 34, borderColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,21,48,0.04)' }} />
-          <View style={{ position: 'absolute', width: 200, height: 200, borderRadius: 100, right: -40, top: -120, backgroundColor: dark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.6)' }} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View>
-              <Text style={{ fontFamily: F.bold, fontSize: 18, color: fg, letterSpacing: -0.3 }}>{c.bank || 'Your bank'}</Text>
-              <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: dim, marginTop: 2, letterSpacing: 0.6 }}>{c.kind.toUpperCase()} CARD</Text>
-            </View>
-            <Wifi size={22} color={dim} strokeWidth={2} style={{ transform: [{ rotate: '90deg' }] }} />
-          </View>
-          <View style={{ width: 42, height: 31, borderRadius: 7, backgroundColor: '#D9C38E', borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' }}>
-            <View style={{ position: 'absolute', left: 13, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(0,0,0,0.12)' }} />
-            <View style={{ position: 'absolute', right: 13, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(0,0,0,0.12)' }} />
-            <View style={{ position: 'absolute', top: 15, left: 0, right: 0, height: 1, backgroundColor: 'rgba(0,0,0,0.12)' }} />
+      style={{ height, borderRadius: 22, padding: 18, justifyContent: 'space-between', overflow: 'hidden', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#DCE2EE' }}>
+      <LinearGradient colors={[dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.6 }} style={StyleSheet.absoluteFill} />
+      <View style={{ position: 'absolute', width: 320, height: 320, borderRadius: 160, right: -150, bottom: -190, borderWidth: 40, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.05)' }} />
+      <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -110, bottom: -120, borderWidth: 26, borderColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(31,45,102,0.04)' }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 17, color: fg, letterSpacing: -0.2 }} numberOfLines={1}>{c.bank || 'Your bank'}</Text>
+          <Text style={{ fontFamily: F.semi, fontSize: 11, color: dim, marginTop: 2, letterSpacing: 0.8 }}>{c.kind.toUpperCase()}</Text>
+        </View>
+        <Text style={{ fontFamily: F.bold, fontSize: 15, color: fg, letterSpacing: 0.4 }}>{c.network || ''}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <LinearGradient colors={['#E9D7A6', '#C3A764']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 30, borderRadius: 7 }}>
+          <View style={{ position: 'absolute', left: 13, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(0,0,0,0.13)' }} />
+          <View style={{ position: 'absolute', right: 13, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(0,0,0,0.13)' }} />
+          <View style={{ position: 'absolute', top: 14, left: 0, right: 0, height: 1, backgroundColor: 'rgba(0,0,0,0.13)' }} />
+        </LinearGradient>
+        <Wifi size={20} color={dim} strokeWidth={2.2} style={{ transform: [{ rotate: '90deg' }] }} />
+      </View>
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Dots color={dim} /><Dots color={dim} /><Dots color={dim} />
+          {c.last4 ? <Text style={{ fontFamily: F.bold, fontSize: 17, color: fg, letterSpacing: 1.5, fontVariant: ['tabular-nums'] }}>{c.last4}</Text> : <Dots color={dim} />}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
+            <Text style={{ fontFamily: F.semi, fontSize: 9.5, color: dim, letterSpacing: 0.8 }}>CARD HOLDER</Text>
+            <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: fg, marginTop: 2, letterSpacing: 0.3 }} numberOfLines={1}>{(c.holder || profile.name || 'Card holder').toUpperCase()}</Text>
           </View>
           <View>
-            <Text style={{ fontFamily: F.semi, fontSize: 18, color: fg, letterSpacing: 2.4, fontVariant: ['tabular-nums'] }}>••••  ••••  ••••  {c.last4 || '••••'}</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 18 }}>
-                <View>
-                  <Text style={{ fontFamily: F.semi, fontSize: 9, color: dim, letterSpacing: 0.8 }}>CARD HOLDER</Text>
-                  <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: fg, marginTop: 2 }} numberOfLines={1}>{(c.holder || profile.name || 'Card holder').toUpperCase()}</Text>
-                </View>
-                <View>
-                  <Text style={{ fontFamily: F.semi, fontSize: 9, color: dim, letterSpacing: 0.8 }}>EXPIRES</Text>
-                  <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: fg, marginTop: 2 }}>{c.expiry || 'MM/YY'}</Text>
-                </View>
-              </View>
-              <Text style={{ fontFamily: F.bold, fontSize: 15, color: fg }}>{c.network}</Text>
-            </View>
+            <Text style={{ fontFamily: F.semi, fontSize: 9.5, color: dim, letterSpacing: 0.8 }}>EXPIRES</Text>
+            <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: fg, marginTop: 2 }}>{c.expiry || '— / —'}</Text>
           </View>
-        </>
-      )}
+        </View>
+      </View>
     </LinearGradient>
   );
 }

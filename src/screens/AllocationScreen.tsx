@@ -8,7 +8,7 @@ import { allocRow, byDateDesc, monthPlan, plannedFor, potBalance, summary, inRan
 import { compact, monthName, monthShort } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
-import { Button, Card, Divider, IconBtn, Ring, Section, T, useRupees } from '../ui/kit';
+import { Amt, Button, Card, Divider, IconBtn, Ring, Section, T, useRupees } from '../ui/kit';
 import { KIND_LABEL, TxRow } from '../ui/parts';
 
 export function AllocationScreen({ navigation, route }: any) {
@@ -43,8 +43,8 @@ export function AllocationScreen({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: p.soft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon size={20} color={p.solid} strokeWidth={2.2} />
+                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon size={20} color="#fff" strokeWidth={2.2} />
                   </View>
                   <View>
                     <Text style={{ fontFamily: F.bold, fontSize: 19, color: '#fff' }}>{a.name}</Text>
@@ -67,7 +67,7 @@ export function AllocationScreen({ navigation, route }: any) {
               {[['Carried in', r.carry], ['Added', r.planned + r.sweptIn], ['Spent', r.spent]].map(([l, v]) => (
                 <View key={l as string} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 10 }}>
                   <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{l as string}</Text>
-                  <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 3 }}>{rs(v as number)}</Amt>
                 </View>
               ))}
             </View>

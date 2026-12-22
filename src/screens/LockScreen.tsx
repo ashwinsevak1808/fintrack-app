@@ -25,7 +25,7 @@ function Key({ label, onPress, children }: { label: string; onPress: () => void;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [{ flex: 1, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.mist : C.surface, transform: [{ scale: pressed ? 0.95 : 1 }] },
-        shadow, { shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 }]}>
+        shadow]}>
       {children}
     </Pressable>
   );

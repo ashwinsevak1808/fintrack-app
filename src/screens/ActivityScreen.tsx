@@ -4,11 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowDownWideNarrow, Pencil, Receipt, Search, Trash2 } from 'lucide-react-native';
 import { CatId, Tx } from '../types';
 import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
-import { C, F } from '../theme';
+import { C, F, shadow } from '../theme';
 import { byDateDesc } from '../lib/calc';
 import { fmtDay, fyLabel, fyStartYear, addMonths, monthKey, monthLabel, relDay } from '../lib/format';
 import { useStore } from '../store';
-import { Button, Chip, Divider, Empty, Field, FilterBtn, IconBtn, Label, Sheet, T, TitleBar, UnderlineTabs, useRupees } from '../ui/kit';
+import { Amt, Button, Chip, Divider, Empty, Field, FilterBtn, IconBtn, Label, Sheet, T, TitleBar, UnderlineTabs, useRupees } from '../ui/kit';
 import { CAT_ICON, TxRow } from '../ui/parts';
 
 type Tab = 'all' | 'out' | 'in' | 'transfer';
@@ -111,13 +111,13 @@ export function ActivityScreen({ navigation, route }: any) {
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, marginBottom: 2 }}>
-        <View style={{ flex: 1, backgroundColor: C.surface, borderRadius: 14, padding: 12 }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 16, padding: 12, ...shadow }}>
           <T v="caption">Received</T>
-          <Text style={{ fontFamily: F.bold, fontSize: 15.5, color: C.up, marginTop: 2 }} numberOfLines={1}>+{rs(tin)}</Text>
+          <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.up, marginTop: 2 }}>+{rs(tin)}</Amt>
         </View>
-        <View style={{ flex: 1, backgroundColor: C.surface, borderRadius: 14, padding: 12 }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 16, padding: 12, ...shadow }}>
           <T v="caption">Spent</T>
-          <Text style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }} numberOfLines={1}>−{rs(tout)}</Text>
+          <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }}>−{rs(tout)}</Amt>
         </View>
       </View>
     </View>
@@ -135,17 +135,18 @@ export function ActivityScreen({ navigation, route }: any) {
         renderSectionHeader={({ section }) => (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 6 }}>
             <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.ink2 }}>{section.title}</Text>
-            {section.net ? <Text style={{ fontFamily: F.semi, fontSize: 12, color: section.net > 0 ? C.up : C.ink3 }}>{section.net > 0 ? '+' : '−'}{rs(Math.abs(section.net))}</Text> : null}
+            {section.net ? <Amt style={{ fontFamily: F.semi, fontSize: 12, color: section.net > 0 ? C.up : C.ink3 }}>{section.net > 0 ? '+' : '−'}{rs(Math.abs(section.net))}</Amt> : null}
           </View>
         )}
         renderItem={({ item, index, section }) => (
-          <View style={{ backgroundColor: C.surface, paddingHorizontal: 14, borderTopLeftRadius: index === 0 ? 18 : 0, borderTopRightRadius: index === 0 ? 18 : 0,
-            borderBottomLeftRadius: index === section.data.length - 1 ? 18 : 0, borderBottomRightRadius: index === section.data.length - 1 ? 18 : 0 }}>
+          <View style={{ backgroundColor: C.surface, paddingHorizontal: 14, borderColor: C.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index === 0 ? 1 : 0, borderBottomWidth: index === section.data.length - 1 ? 1 : 0,
+            borderTopLeftRadius: index === 0 ? 20 : 0, borderTopRightRadius: index === 0 ? 20 : 0,
+            borderBottomLeftRadius: index === section.data.length - 1 ? 20 : 0, borderBottomRightRadius: index === section.data.length - 1 ? 20 : 0 }}>
             {index > 0 && <Divider inset={52} />}
             <TxRow t={item} onPress={() => setOpen(item)} />
           </View>
         )}
-        ListEmptyComponent={<View style={{ marginTop: 20, backgroundColor: C.surface, borderRadius: 18 }}>
+        ListEmptyComponent={<View style={{ marginTop: 20, backgroundColor: C.surface, borderRadius: 20, ...shadow }}>
           <Empty Icon={Receipt} title="No entries match" sub="Change the filters or pick another month." action={activeCount || q ? 'Clear filters' : 'Add an entry'}
             onAction={() => { if (activeCount || q) { setF(NONE); setQ(''); } else navigation.navigate('Add'); }} />
         </View>}

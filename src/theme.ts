@@ -5,6 +5,7 @@ export const C = {
   ink2: '#545C78',
   ink3: '#959CB2',
   line: '#E6E9F1',
+  border: '#E7EAF2',
   navy: '#1F2D66',
   navy2: '#3A4E93',
   steel: '#8E9CC3',
@@ -25,13 +26,29 @@ export const F = {
   bold: 'Geist_700Bold',
 };
 
-export const shadow = {
-  shadowColor: '#1F2D66',
-  shadowOpacity: 0.08,
-  shadowRadius: 18,
+/*
+ * Design rules, used on every screen:
+ * - Spacing on a 4 pt grid. Screen sides 20, card padding 16, 12 between cards, 28 above a section title, 12 below it.
+ * - One surface level: white card, 1 px border, radius 20. No drop shadows on cards, so nothing looks raised more than anything else.
+ *   Only things that float over the page (sheets, the + button, cards in the wallet deck) get `float`.
+ * - Radius: card 20, inner tile 14, icon box 12, button 14 (10 for small), chips are full pills.
+ * - Colour: navy is the only accent. Green only for money in, red only for over budget or money owed.
+ * - Type: titles semibold or bold, numbers bold with tabular figures, never italic, never below 11 px.
+ */
+export const R = { card: 20, tile: 14, icon: 12, btn: 14, sheet: 26 };
+
+// Flat surface: white with a hairline border. Kept under the old name so every card uses the same level.
+export const shadow = { borderWidth: 1, borderColor: '#E7EAF2' };
+
+export const float = {
+  shadowColor: '#0F1530',
+  shadowOpacity: 0.16,
+  shadowRadius: 16,
   shadowOffset: { width: 0, height: 8 },
-  elevation: 3,
+  elevation: 8,
 };
+
+export const card = { backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: '#E7EAF2' };
 
 export type ColorKey = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'teal' | 'orange' | 'navy' | 'slate';
 

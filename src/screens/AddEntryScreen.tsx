@@ -115,7 +115,7 @@ export function AddEntryScreen({ navigation, route }: any) {
             <View>
               <T v="caption" style={{ marginBottom: 8 }}>Allocation</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {choices.map((a) => <Chip key={a.id} label={a.name} Icon={iconOf(a.icon)} color={PALETTE[a.color].solid} on={a.id === alloc} onPress={() => setAlloc(a.id)} />)}
+                {choices.map((a) => <Chip key={a.id} label={a.name} Icon={iconOf(a.icon)} on={a.id === alloc} onPress={() => setAlloc(a.id)} />)}
               </View>
               {value > 0 && budget > 0 && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>

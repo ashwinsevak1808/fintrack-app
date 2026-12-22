@@ -7,7 +7,7 @@ import { C, F } from '../theme';
 import { investTotals } from '../lib/calc';
 import { compact, fmtDay, monthKey, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
-import { BigMoney, Button, Card, Chip, Divider, Empty, Field, Header, IconBtn, Label, Pill, Screen, Section, Sheet, T, tap, thud, useRupees } from '../ui/kit';
+import { Amt, BigMoney, Button, Card, Chip, Divider, Empty, Field, Header, IconBtn, Label, Pill, Screen, Section, Sheet, T, tap, thud, useRupees } from '../ui/kit';
 import { Donut } from '../ui/charts';
 
 // One accent, in shades, so the chart stays calm.
@@ -87,10 +87,10 @@ export function InvestmentsScreen({ navigation }: any) {
               <Pressable onPress={() => { tap(); openSheet(x); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, opacity: pressed ? 0.6 : 1 })}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T v="title" numberOfLines={1}>{x.name}</T>
-                  <T v="caption" numberOfLines={1} style={{ marginTop: 2 }}>{INVEST_KINDS[x.kind]}{x.monthly ? ` · ${compact(x.monthly, s.hidden)}/month` : ''} · updated {fmtDay(x.updated)}</T>
+                  <T v="caption" numberOfLines={1} style={{ marginTop: 2 }}>{INVEST_KINDS[x.kind]}{x.monthly ? ` · ${compact(x.monthly, s.hidden)} a month` : ''}</T>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink, fontVariant: ['tabular-nums'] }}>{rs(x.current)}</Text>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 15, color: C.ink, fontVariant: ['tabular-nums'] }}>{rs(x.current)}</Amt>
                   <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: g >= 0 ? C.up : C.down, marginTop: 1 }}>{g >= 0 ? '+' : '−'}{Math.round(Math.abs(pct) * 10) / 10}%</Text>
                 </View>
               </Pressable>

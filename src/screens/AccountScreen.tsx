@@ -6,7 +6,7 @@ import { C, F } from '../theme';
 import { accountMonth, byDateDesc } from '../lib/calc';
 import { inr, monthKey, monthLabel, monthName, monthShort, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
-import { BigMoney, Button, Card, Chip, Divider, Empty, Field, Header, IconBtn, Label, Screen, Section, Sheet, T, thud, useRupees } from '../ui/kit';
+import { Amt, BigMoney, Button, Card, Chip, Divider, Empty, Field, Header, IconBtn, Label, Screen, Section, Sheet, T, thud, useRupees } from '../ui/kit';
 import { TxRow } from '../ui/parts';
 import { LineChart } from '../ui/charts';
 
@@ -88,7 +88,7 @@ export function AccountScreen({ navigation, route }: any) {
           {[['Opening', m.opening, C.ink], ['Money in', m.tin, C.up], ['Money out', m.tout, C.ink]].map(([l, v, c], i) => (
             <View key={l as string} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: C.line }}>
               <T v="caption">{l as string}</T>
-              <Text style={{ fontFamily: F.bold, fontSize: 14, color: c as string, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
+              <Amt style={{ fontFamily: F.bold, fontSize: 14, color: c as string, marginTop: 2 }}>{rs(v as number)}</Amt>
             </View>
           ))}
         </View>

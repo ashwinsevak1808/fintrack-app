@@ -11,7 +11,7 @@ import { CATS, ID_KINDS, INVEST_KINDS } from '../data/seed';
 import { accountMonth, allocRow, byDateDesc } from '../lib/calc';
 import { fmtDay, inr, monthKey, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Avatar, Chip, Divider, IconCircle, T, inputStyle, tap, useRupees } from '../ui/kit';
+import { Amt, Avatar, Chip, Divider, IconCircle, T, inputStyle, tap, useRupees } from '../ui/kit';
 import { AllocIcon, TxRow } from '../ui/parts';
 
 const SHORTCUTS: { label: string; keys: string; Icon: LucideIcon; go: [string, object?] }[] = [
@@ -173,7 +173,7 @@ export function SearchScreen({ navigation }: any) {
                   <Pressable key={a.id} onPress={() => { tap(); open('Allocation', { id: a.id }); }} style={rowStyle}>
                     <AllocIcon a={a} size={36} />
                     <View style={{ flex: 1 }}><T v="title">{a.name}</T><T v="caption">{rs(r.spent)} spent this month</T></View>
-                    <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: r.left < 0 ? C.down : C.ink }}>{rs(r.left)}</Text>
+                    <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: r.left < 0 ? C.down : C.ink }}>{rs(r.left)}</Amt>
                   </Pressable>
                 );
               })}
@@ -209,7 +209,7 @@ export function SearchScreen({ navigation }: any) {
                 <Pressable key={a.id} onPress={() => { tap(); open('Account', { id: a.id }); }} style={rowStyle}>
                   <IconCircle Icon={Landmark} size={36} square />
                   <View style={{ flex: 1 }}><T v="title">{a.name}</T><T v="caption">{a.type}{a.last4 ? ` · ••${a.last4}` : ''}</T></View>
-                  <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(accountMonth(s, a, s.month).closing)}</Text>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(accountMonth(s, a, s.month).closing)}</Amt>
                 </Pressable>
               ))}
             </Group>
@@ -238,7 +238,7 @@ export function SearchScreen({ navigation }: any) {
                 <Pressable key={i.id} onPress={() => { tap(); open('Investments'); }} style={rowStyle}>
                   <IconCircle Icon={TrendingUp} size={36} square />
                   <View style={{ flex: 1 }}><T v="title">{i.name}</T><T v="caption">{INVEST_KINDS[i.kind]} · updated {fmtDay(i.updated)}</T></View>
-                  <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(i.current)}</Text>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(i.current)}</Amt>
                 </Pressable>
               ))}
             </Group>

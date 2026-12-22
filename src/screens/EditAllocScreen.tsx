@@ -73,7 +73,7 @@ export function EditAllocScreen({ navigation, route }: any) {
               const on = k === icon;
               return (
                 <Pressable key={k} onPress={() => { tap(); setIcon(k); }} accessibilityLabel={k} accessibilityState={{ selected: on }}
-                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? PALETTE[color].solid : C.surface, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.navy : C.surface, borderWidth: on ? 0 : 1, borderColor: C.border, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
                   <Icon size={21} color={on ? '#fff' : C.ink2} strokeWidth={2} />
                 </Pressable>
               );
@@ -86,7 +86,7 @@ export function EditAllocScreen({ navigation, route }: any) {
         )}
       </ScrollView>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.surface }}>
-        <Button title={existing ? 'Save changes' : 'Create allocation'} color={PALETTE[color].b} disabled={!name.trim()} onPress={save} />
+        <Button title={existing ? 'Save changes' : 'Create allocation'} disabled={!name.trim()} onPress={save} />
       </View>
 
       <Sheet visible={confirm} onClose={() => setConfirm(false)}>

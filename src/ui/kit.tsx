@@ -8,7 +8,7 @@ import Svg, { Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Delete, SlidersHorizontal, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { AVATAR_TINTS, C, F, shadow } from '../theme';
+import { C, F, shadow } from '../theme';
 import { inr } from '../lib/format';
 import { useStore } from '../store';
 
@@ -33,9 +33,39 @@ export function T({ v = 'body', style, ...p }: TextProps & { v?: TV }) {
 }
 
 /* ---------- Money ---------- */
+export const HIDDEN = '₹ ••••';
 export function useRupees() {
   const { hidden } = useStore();
-  return (n: number) => (hidden ? '₹ ••••' : (n < 0 ? '−' : '') + '₹' + inr(n));
+  return (n: number) => (hidden ? HIDDEN : (n < 0 ? '−' : '') + '₹' + inr(n));
+}
+
+// What a hidden amount looks like everywhere: the rupee sign and four even dots sized to the text,
+// instead of bullet characters that render at different sizes in different places.
+export function MaskDots({ size = 15, color = C.ink, rupee = true }: { size?: number; color?: string; rupee?: boolean }) {
+  const d = Math.max(4, Math.round(size * 0.3));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: Math.round(size * 1.3), gap: Math.max(3, Math.round(size * 0.16)) }}
+      accessibilityLabel="Amount hidden">
+      {rupee && <Text style={{ fontFamily: F.bold, fontSize: size, color, marginRight: Math.round(size * 0.1) }}>₹</Text>}
+      {[0, 1, 2, 3].map((i) => <View key={i} style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color, opacity: 0.8 }} />)}
+    </View>
+  );
+}
+
+// Text for an amount. Shows MaskDots when amounts are hidden, so hidden values look the same in every list and card.
+export function Amt({ children, style, numberOfLines = 1 }: { children: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  const str = React.Children.toArray(children).join('');
+  if (str.includes('••••')) {
+    const f = StyleSheet.flatten(style) ?? {};
+    const prefix = str.slice(0, str.indexOf('₹')).replace(/[+−-]/g, '').trim();
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: f.marginTop, marginBottom: f.marginBottom, alignSelf: f.alignSelf }}>
+        {prefix ? <Text style={[style, { flexShrink: 1 }]} numberOfLines={1}>{prefix}</Text> : null}
+        <MaskDots size={(f.fontSize as number) ?? 15} color={(f.color as string) ?? C.ink} />
+      </View>
+    );
+  }
+  return <Text style={[{ fontVariant: ['tabular-nums'] }, style]} numberOfLines={numberOfLines}>{children}</Text>;
 }
 
 export function BigMoney({ value, size = 40, color = C.ink, sub, decimals = false, sign, style }: {
@@ -46,12 +76,23 @@ export function BigMoney({ value, size = 40, color = C.ink, sub, decimals = fals
   const base: TextStyle = { fontFamily: F.bold, fontSize: size, lineHeight: lh, color, letterSpacing: -size * 0.035, fontVariant: ['tabular-nums'] };
   const paise = String(Math.round((Math.abs(value) % 1) * 100)).padStart(2, '0');
   const neg = value < 0 && !hidden;
+  const rupee = <Text style={{ fontFamily: F.semi, fontSize: size * 0.52, lineHeight: size * 0.66, color: sub ?? color, opacity: sub ? 1 : 0.55, marginTop: size * 0.13, marginRight: size * 0.04 }}>₹</Text>;
+  if (hidden) {
+    return (
+      <View style={[{ flexDirection: 'row', alignItems: 'center', height: lh }, style]}>
+        {rupee}
+        <View style={{ flexDirection: 'row', gap: size * 0.2, marginLeft: size * 0.08 }}>
+          {[0, 1, 2, 3, 4].map((i) => <View key={i} style={{ width: size * 0.26, height: size * 0.26, borderRadius: size, backgroundColor: color, opacity: 0.85 }} />)}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'flex-start' }, style]}>
       {(neg || sign) && <Text style={base}>{neg ? '−' : sign}</Text>}
-      <Text style={{ fontFamily: F.semi, fontSize: size * 0.52, lineHeight: size * 0.66, color: sub ?? color, opacity: sub ? 1 : 0.55, marginTop: size * 0.13, marginRight: size * 0.04 }}>₹</Text>
-      <Text style={base}>{hidden ? '••••••' : inr(value)}</Text>
-      {decimals && !hidden && (
+      {rupee}
+      <Text style={base} numberOfLines={1}>{inr(value)}</Text>
+      {decimals && (
         <Text style={{ fontFamily: F.semi, fontSize: size * 0.4, lineHeight: size * 0.5, color: sub ?? color, opacity: sub ? 1 : 0.5, alignSelf: 'flex-end', marginBottom: size * 0.18, marginLeft: 1 }}>.{paise}</Text>
       )}
     </View>
@@ -69,7 +110,7 @@ export const Divider = ({ inset = 0 }: { inset?: number }) => (
 
 export function Section({ title, action, onAction, style }: { title: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 }, style]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, marginBottom: 12 }, style]}>
       <T v="h2">{title}</T>
       {action ? (
         <Pressable hitSlop={10} onPress={() => { tap(); onAction?.(); }} style={{ height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: C.mist, justifyContent: 'center' }}>
@@ -101,10 +142,9 @@ export function IconCircle({ Icon, size = 40, bg = C.mist, color = C.navy, squar
 }
 
 export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
-  const tint = AVATAR_TINTS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % AVATAR_TINTS.length];
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: F.bold, fontSize: size * 0.4, color: C.ink }}>{name.slice(0, 1).toUpperCase()}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E3E8F6', alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: F.bold, fontSize: size * 0.4, color: C.navy }}>{name.slice(0, 1).toUpperCase()}</Text>
     </View>
   );
 }
@@ -115,7 +155,7 @@ export function IconBtn({ Icon, onPress, label, size = 40, tone = 'light', dot }
   return (
     <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={() => { tap(); onPress?.(); }} hitSlop={6}
       style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] },
-        tone === 'light' && shadow, tone === 'light' && { shadowOpacity: 0.06, elevation: 1 }]}>
+        tone === 'light' && shadow]}>
       <Icon size={size * 0.46} color={fg} strokeWidth={2} />
       {dot && <View style={{ position: 'absolute', top: size * 0.22, right: size * 0.24, width: 7, height: 7, borderRadius: 4, backgroundColor: C.down, borderWidth: 1.5, borderColor: '#fff' }} />}
     </Pressable>
@@ -132,11 +172,10 @@ export function Button({ title, onPress, kind = 'primary', size = 'lg', Icon, st
   return (
     <Pressable disabled={disabled} accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress?.(); }}
       style={({ pressed }) => [{ height: h, borderRadius: size === 'sm' ? 10 : 14, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-        paddingHorizontal: size === 'sm' ? 12 : 18, opacity: disabled ? 0.4 : pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
-        kind === 'primary' && !disabled && { shadowColor: accent, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+        paddingHorizontal: size === 'sm' ? 12 : size === 'md' ? 14 : 18, opacity: disabled ? 0.4 : pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         kind === 'outline' && { borderWidth: 1.5, borderColor: C.line }, style]}>
       {Icon && <Icon size={size === 'sm' ? 14 : 17} color={fg} strokeWidth={2.3} />}
-      <Text style={{ fontFamily: F.bold, fontSize: size === 'lg' ? 15 : size === 'md' ? 14 : 12.5, color: fg, letterSpacing: -0.1 }}>{title}</Text>
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.bold, fontSize: size === 'lg' ? 15 : size === 'md' ? 13.5 : 12.5, color: fg, letterSpacing: -0.1 }}>{title}</Text>
     </Pressable>
   );
 }
@@ -148,7 +187,7 @@ export function Segmented<K extends string>({ items, value, onChange, style }: {
         const on = k === value;
         return (
           <Pressable key={k} onPress={() => { tap(); onChange(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label || k}
-            style={[{ flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }, on && { backgroundColor: C.surface, ...shadow, shadowOpacity: 0.1, elevation: 2 }]}>
+            style={[{ flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }, on && { backgroundColor: C.surface, ...shadow }]}>
             {Icon && <Icon size={15} color={on ? C.ink : C.ink3} strokeWidth={2.2} />}
             {label ? <Text style={{ fontFamily: F.semi, fontSize: 13, color: on ? C.ink : C.ink3 }}>{label}</Text> : null}
           </Pressable>
@@ -423,7 +462,7 @@ export function UnderlineTabs<K extends string>({ items, value, onChange, style 
   }, [value, boxes]);
   return (
     <View style={[{ borderBottomWidth: 1, borderBottomColor: C.line }, style]}>
-      <View style={{ flexDirection: 'row', gap: 22 }}>
+      <View style={{ flexDirection: 'row', gap: 18 }}>
         {items.map(([k, label, count]) => {
           const on = k === value;
           return (
@@ -478,7 +517,7 @@ export function Stat({ label, value, tone, sub }: { label: string; value: string
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <T v="caption" numberOfLines={1}>{label}</T>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: F.bold, fontSize: 15.5, letterSpacing: -0.3, marginTop: 2, color: tone === 'up' ? C.up : tone === 'down' ? C.down : C.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <View style={{ marginTop: 2 }}><Amt style={{ fontFamily: F.bold, fontSize: 15, letterSpacing: -0.3, color: tone === 'up' ? C.up : tone === 'down' ? C.down : C.ink }}>{value}</Amt></View>
       {sub ? <T v="caption" numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
     </View>
   );

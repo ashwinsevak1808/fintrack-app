@@ -16,7 +16,7 @@ export function rupees(n: number, hidden = false): string {
 }
 
 export function compact(n: number, hidden = false): string {
-  if (hidden) return '₹••';
+  if (hidden) return '₹ ••••';
   const a = Math.abs(n);
   const trim = (x: string) => x.replace(/\.?0+$/, '');
   if (a >= 1e7) return '₹' + trim((a / 1e7).toFixed(2)) + 'Cr';

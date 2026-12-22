@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Check, ChevronRight, Copy, Landmark, Layers, List, Pencil, Plus, QrCode, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, Copy, Landmark, Layers, List, Pencil, Plus, QrCode, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { BankCard, IdKind, PayId } from '../types';
 import { ID_KINDS } from '../data/seed';
-import { C, F, shadow } from '../theme';
+import { C, F, float, shadow } from '../theme';
 import { accountMonth } from '../lib/calc';
 import { compact, monthLabel, uid } from '../lib/format';
 import { useStore } from '../store';
@@ -15,71 +15,99 @@ import { AccountSheet } from './AccountScreen';
 type Tab = 'cards' | 'ids' | 'accounts';
 const APPS = ['GPay', 'PhonePe', 'Paytm', 'BHIM', 'Amazon Pay', 'Bank app'];
 
-const PEEK = 66;      // how much of each card shows in the closed stack
-const GAP = 22;       // space under the open card
-const STRIP = 12;     // how much of each card shows in the stack under an open card
+const STEP = 22;      // how far down each card behind the front one sits
+const SHRINK = 0.05;  // how much smaller each card behind gets
+const SWIPE = 90;     // drag distance that sends the front card to the back
 
+// A real deck: the front card sits on top, the next two peek out underneath, smaller.
+// Swipe the front card sideways (or tap the arrows or dots) to send it to the back.
 function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: BankCard) => void; onRemove: (c: BankCard) => void }) {
-  const [sel, setSel] = useState<number | null>(null);
-  const ys = useRef<Animated.Value[]>([]).current;
-  while (ys.length < cards.length) ys.push(new Animated.Value(ys.length * PEEK));
   const n = cards.length;
-  const closedH = (n - 1) * PEEK + CARD_H;
-  const openH = n > 1 ? CARD_H + GAP + (n - 2) * STRIP + 46 : CARD_H;
-  const height = useRef(new Animated.Value(closedH)).current;
+  const [front, setFront] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const busy = useRef(false);
+  const state = useRef({ n, front });
+  state.current = { n, front };
+  useEffect(() => { if (front >= n) setFront(0); }, [n]);
 
-  useEffect(() => {
-    const target = (i: number) => {
-      if (sel === null) return i * PEEK;
-      if (i === sel) return 0;
-      const j = i < sel ? i : i - 1;
-      return CARD_H + GAP + j * STRIP;
-    };
-    Animated.parallel([
-      ...cards.map((_, i) => Animated.spring(ys[i], { toValue: target(i), useNativeDriver: false, speed: 14, bounciness: 7 })),
-      Animated.timing(height, { toValue: sel === null ? closedH : openH, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-    ]).start();
-  }, [sel, n]);
+  const go = (dir: 1 | -1) => {
+    if (busy.current || state.current.n < 2) return;
+    busy.current = true;
+    tap();
+    Animated.timing(x, { toValue: dir * -420, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(() => {
+      const { n: count, front: f } = state.current;
+      setFront((f + (dir === 1 ? 1 : count - 1)) % count);
+      x.setValue(0);
+      busy.current = false;
+    });
+  };
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderMove: (_, g) => x.setValue(g.dx),
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) > SWIPE || Math.abs(g.vx) > 0.6) go(g.dx < 0 ? 1 : -1);
+      else Animated.spring(x, { toValue: 0, useNativeDriver: false, speed: 16, bounciness: 8 }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: false }).start(),
+  })).current;
 
-  useEffect(() => { if (sel !== null && sel >= n) setSel(null); }, [n]);
-  const c = sel !== null ? cards[sel] : null;
+  if (!n) return null;
+  const visible = Math.min(n, 3);
+  const progress = x.interpolate({ inputRange: [-140, 0, 140], outputRange: [1, 0, 1], extrapolate: 'clamp' });
+  const c = cards[front % n];
+  const layers = Array.from({ length: visible }, (_, k) => k).reverse();
 
   return (
     <View>
-      <Animated.View style={{ height, overflow: 'hidden', marginTop: 6 }}>
-        {cards.map((card, i) => (
-          <Animated.View key={card.id} style={[{ position: 'absolute', left: 0, right: 0, transform: [{ translateY: ys[i] }] }, shadow, { shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 + i }]}>
-            <Pressable onPress={() => { tap(); setSel(sel === i ? null : i); }} accessibilityRole="button" accessibilityLabel={`${card.bank} card`}>
+      <View style={{ height: CARD_H + (STEP - (CARD_H * SHRINK) / 2) * (visible - 1) + 12, marginTop: 4 }}>
+        {layers.map((k) => {
+          const card = cards[(front + k) % n];
+          const isFront = k === 0;
+          const y = isFront ? 0 : Animated.subtract(STEP * k, Animated.multiply(progress, STEP));
+          const scale = isFront ? 1 : Animated.add(1 - SHRINK * k, Animated.multiply(progress, SHRINK));
+          const style = isFront
+            ? { transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-8deg', '0deg', '8deg'] }) }] }
+            : { transform: [{ translateY: y }, { scale }], opacity: k === 2 ? Animated.add(0.55, Animated.multiply(progress, 0.45)) : 1 };
+          return (
+            <Animated.View key={card.id + ':' + k} {...(isFront ? pan.panHandlers : {})}
+              style={[{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 10 - k, borderRadius: 22 }, float, { elevation: 8 - k * 2, shadowOpacity: isFront ? 0.2 : 0.1 }, style]}>
               <CardFace c={card} />
+            </Animated.View>
+          );
+        })}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
+        <IconBtn Icon={ChevronLeft} label="Previous card" size={36} onPress={() => go(-1)} />
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          {cards.map((cd, i) => (
+            <Pressable key={cd.id} hitSlop={6} accessibilityLabel={`${cd.bank} card`} onPress={() => { tap(); setFront(i); }}>
+              <View style={{ width: i === front % n ? 20 : 6, height: 6, borderRadius: 3, backgroundColor: i === front % n ? C.navy : '#C9D0E0' }} />
             </Pressable>
-          </Animated.View>
-        ))}
-      </Animated.View>
-      {c ? (
-        <View style={{ marginTop: 16 }}>
-          <Card pad={0} style={{ paddingHorizontal: 16 }}>
-            {[['Bank', c.bank], ['Type', `${c.kind} card`], ['Number', c.last4 ? `•••• ${c.last4}` : 'Not added'], ['Expires', c.expiry || 'Not added'], ['Network', c.network || 'Not added']].map(([k, v], i) => (
-              <View key={k}>
-                {i > 0 && <Divider />}
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13 }}>
-                  <T v="label">{k}</T>
-                  <T v="title">{v}</T>
-                </View>
-              </View>
-            ))}
-          </Card>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Button title="Edit card" Icon={Pencil} size="md" kind="outline" style={{ flex: 1 }} onPress={() => onEdit(c)} />
-            <Button title="Remove" Icon={Trash2} size="md" kind="danger" style={{ flex: 1 }} onPress={() => onRemove(c)} />
-          </View>
+          ))}
         </View>
-      ) : (
-        n > 0 && <T v="caption" style={{ textAlign: 'center', marginTop: 12 }}>Tap a card to open it</T>
-      )}
+        <IconBtn Icon={ChevronRight} label="Next card" size={36} onPress={() => go(1)} />
+      </View>
+
+      <Card pad={0} style={{ paddingHorizontal: 16, marginTop: 16 }}>
+        {[['Bank', c.bank], ['Type', `${c.kind} card`], ['Number', c.last4 ? `•••• ${c.last4}` : 'Not added'], ['Expires', c.expiry || 'Not added'], ['Network', c.network || 'Not added']].map(([k, v], i) => (
+          <View key={k}>
+            {i > 0 && <Divider />}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 46, gap: 12 }}>
+              <T v="label">{k}</T>
+              <T v="title" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', color: v === 'Not added' ? C.ink3 : C.ink }}>{v}</T>
+            </View>
+          </View>
+        ))}
+      </Card>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        <Button title="Edit card" Icon={Pencil} size="md" kind="outline" style={{ flex: 1 }} onPress={() => onEdit(c)} />
+        <Button title="Remove" Icon={Trash2} size="md" kind="danger" style={{ flex: 1 }} onPress={() => onRemove(c)} />
+      </View>
+      {n > 1 && <T v="caption" style={{ textAlign: 'center', marginTop: 12 }}>Swipe the card to see the next one</T>}
     </View>
   );
 }
-
 
 function IdRow({ p, onEdit }: { p: PayId; onEdit: () => void }) {
   const s = useStore();
@@ -147,7 +175,7 @@ export function WalletScreen({ navigation, route }: any) {
                   <View key={c.id}>
                     {i > 0 && <Divider inset={72} />}
                     <Pressable onPress={() => { tap(); edit(c); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, opacity: pressed ? 0.6 : 1 })}>
-                      <View style={{ width: 56, height: 36, borderRadius: 8, overflow: 'hidden', borderWidth: a === '#FAFBFD' ? 1 : 0, borderColor: C.line }}>
+                      <View style={{ width: 56, height: 36, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
                         <CardFace c={c} height={36} compactView />
                       </View>
                       <View style={{ flex: 1 }}>
@@ -195,7 +223,7 @@ export function WalletScreen({ navigation, route }: any) {
                   <IconCircle Icon={Landmark} size={38} square />
                   <View style={{ flex: 1 }}>
                     <T v="title">{a.acc.name}</T>
-                    <T v="caption">{a.acc.type}{a.acc.last4 ? ` · ••${a.acc.last4}` : ''} · {a.acc.role}</T>
+                    <T v="caption">{a.acc.type}{a.acc.last4 ? ` ·· ${a.acc.last4}` : ''}{a.acc.role && a.acc.role.toLowerCase() !== a.acc.type.toLowerCase() ? ` · ${a.acc.role}` : ''}</T>
                   </View>
                   <ChevronRight size={17} color={C.ink3} />
                 </View>
