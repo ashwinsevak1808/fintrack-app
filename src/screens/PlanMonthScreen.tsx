@@ -7,6 +7,7 @@ import { C, F, shadow } from '../theme';
 import { monthPlan, plannedFor, summary, inRange } from '../lib/calc';
 import { compact, monthName } from '../lib/format';
 import { useStore } from '../store';
+import { FormScroll, KeyboardLift, announceFocus } from '../ui/keyboard';
 import { Glow } from '../ui/brand';
 import { Amt, Button, Divider, Header, T, inputStyle, tap, thud, useRupees } from '../ui/kit';
 import { AllocIcon, KIND_LABEL } from '../ui/parts';
@@ -35,6 +36,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
     <Glow />
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+      <KeyboardLift style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title={`Plan ${monthName(month)}`} onBack={() => navigation.goBack()} close />
       </View>
@@ -66,7 +68,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
         )}
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScroll contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, ...shadow }}>
           {list.map((a, i) => {
             const v = vals[a.id] ?? 0;
@@ -92,7 +94,7 @@ export function PlanMonthScreen({ navigation, route }: any) {
                     </Pressable>
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: v ? C.navy : C.line, height: 34 }}>
                       <Text style={{ fontFamily: F.bold, fontSize: 16, color: v ? C.ink : C.ink3, marginRight: 2 }}>₹</Text>
-                      <TextInput value={String(v)} keyboardType="number-pad" accessibilityLabel={`Amount for ${a.name}`} selectTextOnFocus
+                      <TextInput value={String(v)} keyboardType="number-pad" accessibilityLabel={`Amount for ${a.name}`} selectTextOnFocus onFocus={announceFocus}
                         onChangeText={(t) => set(a.id, Number(t.replace(/\D/g, '') || 0))}
                         style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 16, color: C.ink, textAlign: 'center', paddingVertical: 0 }]} />
                     </View>
@@ -109,11 +111,12 @@ export function PlanMonthScreen({ navigation, route }: any) {
         <Pressable onPress={() => { tap(); setVals(Object.fromEntries(list.map((a) => [a.id, a.monthly]))); }} style={{ alignSelf: 'center', padding: 12 }}>
           <Text style={{ fontFamily: F.semi, fontSize: 13, color: C.navy }}>Reset to each allocation's monthly amount</Text>
         </Pressable>
-      </ScrollView>
+      </FormScroll>
 
       <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={free < 0 && !estimated ? `Save anyway · over by ${compact(-free, s.hidden)}` : 'Save plan'} Icon={Check} onPress={save} />
       </View>
+      </KeyboardLift>
     </SafeAreaView>
     </View>
   );

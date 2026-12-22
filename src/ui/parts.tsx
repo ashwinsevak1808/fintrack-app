@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowLeftRight, Briefcase, CalendarDays, ChevronDown, ChevronRight, CreditCard, Landmark, Lock, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
+  ArrowLeftRight, Briefcase, Check, CalendarDays, ChevronDown, ChevronRight, CreditCard, Landmark, Lock, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { Allocation, BankCard, CardTheme, CatId, Tx } from '../types';
@@ -32,7 +32,7 @@ export function AllocIcon({ a, size = 40 }: { a: Allocation; size?: number }) {
   return <IconCircle Icon={iconOf(a.icon)} size={size} bg={C.mist} color={C.navy} square />;
 }
 
-export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
+export function TxRow({ t, onPress, onLongPress, selected }: { t: Tx; onPress?: () => void; onLongPress?: () => void; selected?: boolean }) {
   const rs = useRupees();
   const find = useAlloc();
   const a = find(t.alloc);
@@ -41,9 +41,15 @@ export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
   const left = t.person
     ? <Avatar name={t.person} />
     : <IconCircle Icon={CAT_ICON[t.cat]} bg={isIn ? C.upBg : C.mist} color={isIn ? C.up : C.navy} square />;
+  // In select mode the icon turns into a tick box.
+  const mark = selected === undefined ? left : (
+    <View style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? C.navy : C.mist }}>
+      {selected ? <Check size={18} color="#fff" strokeWidth={3} /> : <View style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 2, borderColor: '#B5BDD0' }} />}
+    </View>
+  );
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, opacity: pressed ? 0.6 : 1 })}>
-      {left}
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} disabled={!onPress && !onLongPress} accessibilityState={selected === undefined ? undefined : { checked: selected }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, opacity: pressed ? 0.6 : 1 })}>
+      {mark}
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="title" numberOfLines={1}>{t.title}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>

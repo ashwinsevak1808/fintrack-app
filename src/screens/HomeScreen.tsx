@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import {
-  ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarPlus, Check, Eye, EyeOff, HandCoins, Minus, PieChart, Receipt, Search, TrendingUp,
+  ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarPlus, Check, CreditCard, Eye, EyeOff, HandCoins, Landmark, MessageSquareText, Minus, PieChart, Receipt, Search, TrendingUp,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F, NAVY, card } from '../theme';
@@ -106,15 +106,23 @@ export function HomeScreen({ navigation }: any) {
 
   const collapsed = (
     <View>
-      <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.65)' }}>Bank balance</Text>
-      <Amt style={{ fontFamily: F.bold, fontSize: 18, color: '#fff', letterSpacing: -0.4 }}>{rs(closing)}</Amt>
+      <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.65)' }}>Net worth</Text>
+      <Amt style={{ fontFamily: F.bold, fontSize: 18, color: '#fff', letterSpacing: -0.4 }}>{rs(nw.total)}</Amt>
     </View>
   );
+
+  // Net worth first; what it is made of right under it, each part opening its own screen.
+  const parts = ([
+    ['Banks', nw.banks, Landmark, () => navigation.navigate('Wallet', { tab: 'accounts' })],
+    ['Invested', nw.inv, TrendingUp, () => navigation.navigate('Investments')],
+    ...(nw.owedToMe - nw.iOwe !== 0 ? [['To collect', nw.owedToMe - nw.iOwe, HandCoins, () => navigation.navigate('Lending')]] : []),
+    ...(nw.cards > 0 ? [['Card dues', -nw.cards, CreditCard, () => navigation.navigate('Wallet', { tab: 'cards' })]] : []),
+  ] as [string, number, LucideIcon, () => void][]);
 
   const hero = (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-        <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>Bank balance · {monthName(m)}</Text>
+        <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>Net worth · {monthName(m)}</Text>
         <Pressable onPress={() => { tap(); s.toggleHidden(); }} accessibilityRole="button" accessibilityLabel={s.hidden ? 'Show amounts' : 'Hide amounts'} hitSlop={10}
           style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', opacity: pressed ? 0.7 : 1 })}>
           {s.hidden ? <EyeOff size={14} color="#fff" strokeWidth={2.2} /> : <Eye size={14} color="#fff" strokeWidth={2.2} />}
@@ -122,22 +130,36 @@ export function HomeScreen({ navigation }: any) {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6, gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <BigMoney value={closing} size={36} color="#fff" />
+          <BigMoney value={nw.total} size={36} color="#fff" />
           {accounts.length > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-              <Pill text={s.hidden ? 'this month' : `${closing - opening >= 0 ? '+' : '−'}${compact(Math.abs(closing - opening))} this month`} tone="glass" dir={closing >= opening ? 'up' : 'down'} />
-              {opening && !s.hidden ? <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.6)' }}>from {compact(opening)}</Text> : null}
+              <Pill text={s.hidden ? 'banks this month' : `${closing - opening >= 0 ? '+' : '−'}${compact(Math.abs(closing - opening))} in banks this month`} tone="glass" dir={closing >= opening ? 'up' : 'down'} />
             </View>
           )}
         </View>
         {hasSpark && <Spark values={spark} color="#9FB2FF" width={84} height={38} />}
       </View>
-      <View style={{ flexDirection: 'row', marginTop: 18, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingVertical: 11 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+        {parts.map(([l, v, I, go]) => (
+          <Pressable key={l} onPress={() => { tap(); go(); }} accessibilityRole="button" accessibilityLabel={l}
+            style={({ pressed }) => ({ flexGrow: 1, flexBasis: '45%', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 10,
+              borderRadius: 12, backgroundColor: pressed ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.08)' })}>
+            <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+              <I size={14} color="#fff" strokeWidth={2.3} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 10.5, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l}</Text>
+              <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: v < 0 ? '#FFB3C1' : '#fff' }}>{compactOr(rs(v), Math.abs(v))}</Amt>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', paddingTop: 10 }}>
         {([['In', rs(plan.income), ArrowDownLeft], ['Out', rs(plan.spent), ArrowUpRight], ['Kept', `${savedPct}%`, TrendingUp]] as [string, string, LucideIcon][]).map(([l, v, I], i) => (
-          <View key={l} style={{ flex: 1, minWidth: 0, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
+          <View key={l} style={{ flex: 1, minWidth: 0, paddingHorizontal: i ? 12 : 2, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <I size={12} color="rgba(255,255,255,0.6)" strokeWidth={2.4} />
-              <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l}</Text>
+              <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l} · {monthName(m).slice(0, 3)}</Text>
             </View>
             <View style={{ marginTop: 3 }}><Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff' }}>{i < 2 ? compactOr(v, i === 0 ? plan.income : plan.spent) : v}</Amt></View>
           </View>
@@ -157,6 +179,22 @@ export function HomeScreen({ navigation }: any) {
             {quick(HandCoins, 'Lending', () => navigation.navigate('Lending'))}
           </Card>
         </Rise>
+
+        {!(s.seen ?? []).length && (
+          <Rise delay={20}>
+            <Pressable onPress={() => { tap(); navigation.navigate('Import'); }} accessibilityRole="button"
+              style={({ pressed }) => ({ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: C.navy, opacity: pressed ? 0.9 : 1 })}>
+              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+                <MessageSquareText size={18} color="#fff" strokeWidth={2.3} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff' }}>Fetch from bank SMS</Text>
+                <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.7)' }} numberOfLines={2}>Or a statement PDF. Read on this phone, reviewed before saving.</Text>
+              </View>
+              <ArrowRight size={17} color="#fff" strokeWidth={2.4} />
+            </Pressable>
+          </Rise>
+        )}
 
         {setup && (
           <Rise delay={40}>
@@ -262,34 +300,6 @@ export function HomeScreen({ navigation }: any) {
                   </Pressable>
                 </View>
               ))}
-            </Card>
-          </>
-        )}
-
-        {(nw.total !== 0 || inv.current > 0 || lend.owedToMe > 0 || lend.iOwe > 0) && (
-          <>
-            <Section title="Net worth" action="Insights" onAction={() => navigation.navigate('Insights')} />
-            <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                <BigMoney value={nw.total} size={26} />
-                <T v="caption">end of {monthName(m)}</T>
-              </View>
-              <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 3, marginTop: 12, backgroundColor: C.mist }}>
-                {[[nw.banks, C.navy], [nw.inv, '#6E80C4'], [nw.owedToMe, '#B7C2E6']].filter(([v]) => (v as number) > 0).map(([v, c], i) => (
-                  <View key={i} style={{ flex: v as number, backgroundColor: c as string, borderRadius: 2 }} />
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', marginTop: 12 }}>
-                {[['Banks', nw.banks, C.navy, 'Wallet'], ['Investments', nw.inv, '#6E80C4', 'Investments'], ['Lent out', nw.owedToMe - nw.iOwe, '#B7C2E6', 'Lending']].map(([l, v, c, to]) => (
-                  <Pressable key={l as string} style={{ flex: 1, minWidth: 0 }} onPress={() => { tap(); navigation.navigate(to as string); }} accessibilityRole="button">
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: c as string }} />
-                      <T v="caption">{l as string}</T>
-                    </View>
-                    <View style={{ marginTop: 2 }}><Amt style={{ fontFamily: F.bold, fontSize: 14, color: (v as number) < 0 ? C.down : C.ink }}>{compact(v as number, s.hidden)}</Amt></View>
-                  </Pressable>
-                ))}
-              </View>
             </Card>
           </>
         )}

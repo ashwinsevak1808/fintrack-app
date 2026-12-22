@@ -19,7 +19,8 @@
         "USE_FINGERPRINT",
         "POST_NOTIFICATIONS",
         "SCHEDULE_EXACT_ALARM",
-        "CAMERA"
+        "CAMERA",
+        "READ_SMS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

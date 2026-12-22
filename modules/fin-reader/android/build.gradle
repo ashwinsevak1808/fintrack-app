@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.finreader'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.finreader"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // Same on-device text recognition the card scanner uses (Google Play services, nothing uploaded).
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+}

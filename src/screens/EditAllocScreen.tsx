@@ -7,6 +7,7 @@ import { C, COLOR_KEYS, ColorKey, PALETTE } from '../theme';
 import { monthKey, todayISO, uid } from '../lib/format';
 import { ICONS, ICON_KEYS } from '../lib/icons';
 import { useStore } from '../store';
+import { FormScroll, KeyboardLift } from '../ui/keyboard';
 import { Button, Field, Header, Choice, Sheet, T, tap } from '../ui/kit';
 import { AllocListRow } from '../ui/parts';
 import { Glow } from '../ui/brand';
@@ -39,10 +40,11 @@ export function EditAllocScreen({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
     <Glow />
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+      <KeyboardLift style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title={existing ? 'Edit allocation' : 'New allocation'} onBack={() => navigation.goBack()} close />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 18 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScroll contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 18 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <AllocListRow r={preview} />
 
         <Field label="Name" value={name} onChangeText={setName} placeholder="Business, Learning, Travel…" maxLength={28} />
@@ -91,7 +93,7 @@ export function EditAllocScreen({ navigation, route }: any) {
             <Button title="Delete" kind="danger" size="md" Icon={Trash2} style={{ flex: 1 }} onPress={() => setConfirm('delete')} />
           </View>
         )}
-      </ScrollView>
+      </FormScroll>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={existing ? 'Save changes' : 'Create allocation'} disabled={!name.trim()} onPress={save} />
       </View>
@@ -110,6 +112,7 @@ export function EditAllocScreen({ navigation, route }: any) {
             : <Button title="Archive" style={{ flex: 1 }} onPress={() => { setConfirm(null); s.archiveAlloc(existing!.id); navigation.navigate('Tabs'); }} />}
         </View>
       </Sheet>
+      </KeyboardLift>
     </SafeAreaView>
     </View>
   );

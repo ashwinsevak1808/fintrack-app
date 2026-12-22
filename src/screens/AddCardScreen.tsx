@@ -7,6 +7,7 @@ import { BankCard, CardTheme } from '../types';
 import { C } from '../theme';
 import { uid } from '../lib/format';
 import { useStore } from '../store';
+import { FormScroll, KeyboardLift } from '../ui/keyboard';
 import { Button, Chip, Field, Header, Choice, T, tap } from '../ui/kit';
 import { BankMark, Glow } from '../ui/brand';
 import { SelectField, SelectSheet } from '../ui/ds';
@@ -51,11 +52,12 @@ export function AddCardScreen({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
     <Glow />
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+      <KeyboardLift style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title={existing ? 'Edit card' : 'Add card'} onBack={() => navigation.goBack()} close
           right={canScan ? <Button title="Scan" Icon={ScanLine} kind="tonal" size="sm" onPress={() => setScan(true)} /> : undefined} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 18 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScroll contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 18 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View style={{ transform: [{ scale: pop }] }}>
           <CardFace c={c} />
         </Animated.View>
@@ -95,6 +97,12 @@ export function AddCardScreen({ navigation, route }: any) {
           <View style={{ flex: 1 }}><Field label="Expiry" value={c.expiry} onChangeText={(v) => set({ expiry: fmtExpiry(v) })} placeholder="MM/YY" numeric /></View>
         </View>
         <Field label="Name on card" value={c.holder} onChangeText={(v) => set({ holder: v })} placeholder="As printed on the card" maxLength={26} />
+        {c.kind === 'Credit' && (
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <View style={{ flex: 1 }}><Field label="Credit limit" prefix="₹" value={c.limit ? String(c.limit) : ''} onChangeText={(v) => set({ limit: Number(v.replace(/\D/g, '')) || undefined })} placeholder="Optional" numeric /></View>
+            <View style={{ flex: 1 }}><Field label="Due now" prefix="₹" value={c.outstanding ? String(c.outstanding) : ''} onChangeText={(v) => set({ outstanding: Number(v.replace(/\D/g, '')) || undefined })} placeholder="0" numeric /></View>
+          </View>
+        )}
 
         <View>
           <T v="caption" style={{ marginBottom: 10 }}>Network</T>
@@ -107,7 +115,7 @@ export function AddCardScreen({ navigation, route }: any) {
           <Lock size={14} color={C.ink3} strokeWidth={2.2} />
           <T v="caption" style={{ flex: 1 }}>No full number, CVV or PIN fields, on purpose. This is for recognising your cards, not paying with them.</T>
         </View>
-      </ScrollView>
+      </FormScroll>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={existing ? 'Save card' : 'Add to wallet'} disabled={!valid} onPress={save} />
       </View>
@@ -115,6 +123,7 @@ export function AddCardScreen({ navigation, route }: any) {
         options={[...BANKS.map((b) => ({ value: b, label: b, mark: <BankMark name={b} size={40} /> })), { value: OTHER, label: 'Other bank', sub: 'Type its name' }]}
         onSelect={(v) => { if (v === OTHER) { setCustom(true); if (BANKS.includes(c.bank)) set({ bank: '' }); } else { setCustom(false); set({ bank: v }); bump(); } }} />
       <CardScanner visible={scan} onClose={() => setScan(false)} onResult={onScan} />
+      </KeyboardLift>
     </SafeAreaView>
     </View>
   );

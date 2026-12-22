@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowDownWideNarrow, ArrowLeftRight, CalendarDays, FileText, Landmark, Pencil, Receipt, Search, Tag, Trash2, User, X } from 'lucide-react-native';
+import { ArrowDownWideNarrow, ArrowLeftRight, CalendarDays, CheckCheck, FileText, Landmark, ListChecks, Pencil, Receipt, Search, Tag, Trash2, User, X } from 'lucide-react-native';
 import { CatId, Tx } from '../types';
 import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
 import { C, F, NAVY, shadow } from '../theme';
@@ -10,7 +10,7 @@ import { fmtDay, fyLabel, fyStartYear, addMonths, monthKey, monthLabel, relDay }
 import { useStore } from '../store';
 import { Amt, Button, Chip, Divider, Empty, Field, FilterBtn, IconBtn, IconCircle, Label, Sheet, T, TitleBar, UnderlineTabs, useRupees } from '../ui/kit';
 import { BankMark, Glow } from '../ui/brand';
-import { DetailRow, SwipeRow, useUndo } from '../ui/ds';
+import { ConfirmSheet, DetailRow, SwipeRow, useUndo } from '../ui/ds';
 import { CAT_ICON, MonthFilter, TxRow } from '../ui/parts';
 
 type Tab = 'all' | 'out' | 'in' | 'transfer';
@@ -32,6 +32,10 @@ export function ActivityScreen({ navigation, route }: any) {
   const [q, setQ] = useState<string>('');
   const [open, setOpen] = useState<Tx | null>(null);
   const { undoable, node: undoBar } = useUndo();
+  // Select mode: long-press a row, or the tick button, then pick rows / all in view / the whole month.
+  const [sel, setSel] = useState<Set<string> | null>(null);
+  const [ask, setAsk] = useState<{ ids: string[]; title: string; sub: string } | null>(null);
+  const pickRow = (id: string) => setSel((cur) => { const n = new Set(cur ?? []); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   // Links from other screens: open an entry, search text, sort, or an allocation.
   useEffect(() => {
@@ -91,12 +95,39 @@ export function ActivityScreen({ navigation, route }: any) {
   const allocName = (id?: string) => s.allocs.find((a) => a.id === id)?.name ?? '';
   const cats = [...new Set([...OUT_CATS, ...IN_CATS, 'transfer' as CatId])];
 
-  const header = (
+  const monthIds = s.tx.filter((t) => monthKey(t.date) === s.month).map((t) => t.id);
+  const allInView = sel !== null && list.length > 0 && list.every((t) => sel.has(t.id));
+  const delSelected = () => {
+    if (!sel?.size) return;
+    const ids = [...sel];
+    setAsk({ ids, title: `Delete ${ids.length} ${ids.length === 1 ? 'entry' : 'entries'}?`, sub: 'Balances and allocations update right away. You can undo for a few seconds.' });
+  };
+  const delMonth = () => monthIds.length && setAsk({ ids: monthIds, title: `Delete all of ${monthLabel(s.month)}?`, sub: `All ${monthIds.length} entries in ${monthLabel(s.month)} go, in every bank. The month itself stays, so you can add to it again.` });
+
+  const selectBar = sel !== null && (
+    <View>
+      <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <IconBtn Icon={X} label="Stop selecting" onPress={() => setSel(null)} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 20, color: C.ink, letterSpacing: -0.4 }}>{sel.size} selected</Text>
+          <T v="caption" numberOfLines={1}>{sel.size ? `${rs(list.filter((t) => sel.has(t.id)).reduce((x, t) => x + t.amount, 0))} in total` : 'Tap entries to pick them'}</T>
+        </View>
+        <IconBtn Icon={Trash2} label="Delete selected" onPress={delSelected} />
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
+        <Chip label={allInView ? 'Clear all' : `Select all ${list.length}`} Icon={CheckCheck} on={allInView} onPress={() => setSel(allInView ? new Set() : new Set(list.map((t) => t.id)))} />
+        {monthIds.length > 0 && <Chip label={`Delete all of ${monthLabel(s.month)}`} Icon={CalendarDays} onPress={delMonth} />}
+      </View>
+    </View>
+  );
+
+  const header = sel !== null ? <View>{selectBar}</View> : (
     <View>
       <TitleBar title="Activity" sub={periodLabel[f.period]} right={
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
           <IconBtn Icon={Search} label="Search" onPress={() => navigation.navigate('Search')} />
+          <IconBtn Icon={ListChecks} label="Select entries" onPress={() => setSel(new Set())} />
           <FilterBtn count={activeCount} onPress={() => { setDraft(f); setSheet(true); }} />
         </View>
       } />
@@ -149,8 +180,12 @@ export function ActivityScreen({ navigation, route }: any) {
             <View style={{ backgroundColor: C.surface, overflow: 'hidden',
               borderTopLeftRadius: first ? 14 : 0, borderTopRightRadius: first ? 14 : 0, borderBottomLeftRadius: last ? 14 : 0, borderBottomRightRadius: last ? 14 : 0 }}>
               {!first && <Divider inset={66} />}
-              <SwipeRow onDelete={() => undoable(`Deleted “${item.title}”`, () => s.removeTx(item.id))}>
-                <View style={{ paddingHorizontal: 14 }}><TxRow t={item} onPress={() => setOpen(item)} /></View>
+              <SwipeRow disabled={sel !== null} onDelete={() => undoable(`Deleted “${item.title}”`, () => s.removeTx(item.id))}>
+                <View style={{ paddingHorizontal: 14, backgroundColor: sel?.has(item.id) ? '#EEF1F9' : undefined }}>
+                  <TxRow t={item} selected={sel ? sel.has(item.id) : undefined}
+                    onPress={() => (sel ? pickRow(item.id) : setOpen(item))}
+                    onLongPress={() => { if (!sel) { setSel(new Set([item.id])); } }} />
+                </View>
               </SwipeRow>
             </View>
           );
@@ -249,6 +284,8 @@ export function ActivityScreen({ navigation, route }: any) {
           );
         })()}
       </Sheet>
+      <ConfirmSheet visible={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} sub={ask?.sub} confirm="Delete"
+        onConfirm={() => { const a = ask!; setSel(null); undoable(`Deleted ${a.ids.length} ${a.ids.length === 1 ? 'entry' : 'entries'}`, () => s.removeTxs(a.ids)); }} />
       {undoBar}
     </SafeAreaView>
     </View>

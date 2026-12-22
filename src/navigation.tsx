@@ -29,6 +29,7 @@ import { AddCardScreen } from './screens/AddCardScreen';
 import { AddEntryScreen } from './screens/AddEntryScreen';
 import { LendingScreen } from './screens/LendingScreen';
 import { ImportScreen } from './screens/ImportScreen';
+import { ImportReviewScreen } from './screens/ImportReviewScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -141,6 +142,7 @@ export function AppNavigator() {
         <Stack.Screen name="Insights" component={InsightsScreen} />
         <Stack.Screen name="Lending" component={LendingScreen} />
         <Stack.Screen name="Import" component={ImportScreen} />
+        <Stack.Screen name="ImportReview" component={ImportReviewScreen} />
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} options={sheet} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />

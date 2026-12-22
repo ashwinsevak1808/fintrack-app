@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
@@ -14,13 +14,14 @@ import { Glow } from '../ui/brand';
 import { BarChart, Donut, Legend, LineChart } from '../ui/charts';
 import { MonthFilter } from '../ui/parts';
 
-const SHADES = ['#1F2D66', '#7E90CC', '#C5CFEC', '#3A4E93', '#A3B1DE', '#545C78', '#5B6FB4', '#DDE3F3'];
+const SHADES = ['#1F2D66', '#5B6FB4', '#9FB0E3', '#2E3F86', '#7E90CC', '#545C78', '#B9C5EC', '#3A4E93'];
 type Kind = 'month' | 'fy' | 'life';
 
 export function InsightsScreen({ navigation }: any) {
   const s = useStore();
   const rs = useRupees();
   const [kind, setKind] = useState<Kind>('month');
+  const [sel, setSel] = useState<number | null>(null);
   const fy = fyStartYear(s.month + '-01');
   const range: Range = kind === 'month' ? { kind: 'month', month: s.month } : kind === 'fy' ? { kind: 'fy', year: fy } : { kind: 'life' };
   const tx = inRange(s.tx, range);
@@ -109,20 +110,23 @@ export function InsightsScreen({ navigation }: any) {
           <>
             <Section title="By allocation" />
             <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                <Donut parts={[...byAlloc, { value: Math.max(0, unalloc), color: '#E1E5EE' }]} size={118} stroke={14}>
-                  <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>{compact(sum.tout, s.hidden)}</Text>
-                  <Text style={{ fontFamily: F.semi, fontSize: 10, color: C.ink3 }}>spent</Text>
+              <View style={{ alignItems: 'center' }}>
+                <Donut parts={[...byAlloc, { value: Math.max(0, unalloc), color: '#E1E5EE' }]} size={168} stroke={20} active={sel} onSelect={setSel}>
+                  <Text style={{ fontFamily: F.semi, fontSize: 11, color: C.ink3 }} numberOfLines={1}>{sel !== null ? (byAlloc[sel]?.a.name ?? 'No allocation') : 'Spent'}</Text>
+                  <Text style={{ fontFamily: F.bold, fontSize: 19, color: C.ink, letterSpacing: -0.4 }}>{compact(sel !== null ? (byAlloc[sel]?.value ?? unalloc) : sum.tout, s.hidden)}</Text>
+                  {sel !== null && <Text style={{ fontFamily: F.bold, fontSize: 11, color: C.navy }}>{Math.round(((byAlloc[sel]?.value ?? unalloc) / Math.max(1, sum.tout)) * 100)}%</Text>}
                 </Donut>
-                <View style={{ flex: 1, gap: 8 }}>
-                  {byAlloc.slice(0, 5).map((x) => (
-                    <Pressable key={x.a.id} onPress={() => { tap(); navigation.navigate('Allocation', { id: x.a.id }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                      <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: x.color }} />
-                      <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 12.5, color: C.ink }} numberOfLines={1}>{x.a.name}</Text>
-                      <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.ink2 }}>{Math.round((x.value / Math.max(1, sum.tout)) * 100)}%</Text>
-                    </Pressable>
-                  ))}
-                </View>
+              </View>
+              <View style={{ marginTop: 14 }}>
+                {[...byAlloc.map((x, i) => ({ key: x.a.id, name: x.a.name, value: x.value, color: x.color, i, id: x.a.id as string | null })), ...(unalloc > 0 ? [{ key: 'none', name: 'No allocation', value: unalloc, color: '#C9D0E0', i: byAlloc.length, id: null }] : [])].map((x, k) => (
+                  <Pressable key={x.key} onPress={() => { tap(); setSel(sel === x.i ? null : x.i); }} onLongPress={() => x.id && navigation.navigate('Allocation', { id: x.id })}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 10, backgroundColor: sel === x.i ? C.bg : 'transparent', borderTopWidth: k && sel !== x.i && sel !== x.i - 1 ? StyleSheet.hairlineWidth : 0, borderTopColor: C.line }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: x.color }} />
+                    <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 13, color: C.ink }} numberOfLines={1}>{x.name}</Text>
+                    <Text style={{ fontFamily: F.semi, fontSize: 12, color: C.ink3, width: 40, textAlign: 'right' }}>{Math.round((x.value / Math.max(1, sum.tout)) * 100)}%</Text>
+                    <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.ink, minWidth: 70, textAlign: 'right' }}>{compact(x.value, s.hidden)}</Text>
+                  </Pressable>
+                ))}
               </View>
             </Card>
           </>

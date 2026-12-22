@@ -1,44 +1,141 @@
-import React from 'react';
-import { View } from 'react-native';
-import { FileSpreadsheet, FileText, MessageSquareText } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Linking, Platform, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import { FileSpreadsheet, FileText, MessageSquareText, ShieldCheck } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { C } from '../theme';
-import { Card, Header, IconCircle, Pill, Screen, T } from '../ui/kit';
+import { C, F } from '../theme';
+import { Button, Card, Chip, Header, IconCircle, Pill, Screen, T } from '../ui/kit';
+import { useStore } from '../store';
+import { askSmsPermission, canReadPdf, canReadSms, pdfLines, readSms } from '../lib/finReader';
+import { parseAll } from '../lib/sms';
+import { parseCsv, parseStatement } from '../lib/statement';
+import { Candidate, fromRows, fromSms } from '../lib/importer';
+import { fyStartYear, todayISO } from '../lib/format';
 
-const SOURCES: { Icon: LucideIcon; title: string; body: string }[] = [
-  { Icon: FileSpreadsheet, title: 'Excel or CSV sheet', body: 'Your monthly balance sheet, mapped into your allocations the same way you fill it today.' },
-  { Icon: FileText, title: 'Bank statement PDF', body: 'ICICI and SBI statements. Each row is matched against entries you already added, so nothing is counted twice.' },
-  { Icon: MessageSquareText, title: 'Bank SMS', body: 'Reads only debit and credit alerts from bank senders, on this phone. Asks for SMS permission first.' },
-];
+type Span = '30' | '90' | '180' | 'fy';
+const SPANS: [Span, string][] = [['30', 'Last 30 days'], ['90', '3 months'], ['180', '6 months'], ['fy', 'This FY']];
+const sinceOf = (s: Span) => (s === 'fy' ? new Date(fyStartYear(todayISO()), 3, 1).getTime() : Date.now() - Number(s) * 864e5);
+const titleCase = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Hdfc|Icici|Sbi|Idfc|Au|Rbl|Hsbc|Dbs)\b/g, (m) => m.toUpperCase());
 
 export function ImportScreen({ navigation }: any) {
+  const s = useStore();
+  const [span, setSpan] = useState<Span>('90');
+  const [busy, setBusy] = useState<'sms' | 'file' | null>(null);
+  const [msg, setMsg] = useState<{ text: string; settings?: boolean } | null>(null);
+  const seen = new Set(s.seen ?? []);
+  const smsDone = (s.seen ?? []).filter((k) => k.startsWith('sms_')).length;
+
+  const goSms = async () => {
+    setMsg(null);
+    const perm = await askSmsPermission();
+    if (perm !== 'granted') {
+      setMsg(perm === 'blocked'
+        ? { text: 'SMS access is turned off for FinTrack. Turn it on in Settings › Apps › FinTrack › Permissions › SMS.', settings: true }
+        : { text: 'FinTrack needs SMS permission to read bank alerts. Only bank alerts are used, and nothing leaves the phone.' });
+      return;
+    }
+    setBusy('sms');
+    try {
+      const raw = await readSms(sinceOf(span));
+      const { items, cards } = fromSms(parseAll(raw));
+      const fresh = items.filter((c) => !seen.has(c.key));
+      if (!fresh.length && !cards.length) {
+        setMsg({ text: items.length ? 'Everything from bank SMS in this period is already imported.' : `Looked at ${raw.length} messages; none were bank debit or credit alerts.` });
+      } else {
+        navigation.navigate('ImportReview', { source: 'sms', items: fresh, cards, skipped: items.length - fresh.length, scanned: raw.length });
+      }
+    } catch (e: any) {
+      setMsg({ text: e?.message ?? 'Could not read SMS.' });
+    } finally { setBusy(null); }
+  };
+
+  const goFile = async () => {
+    setMsg(null);
+    const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'text/csv', 'text/comma-separated-values', 'text/plain', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], copyToCacheDirectory: true });
+    if (res.canceled || !res.assets?.[0]) return;
+    const f = res.assets[0];
+    const isPdf = /\.pdf$/i.test(f.name) || f.mimeType === 'application/pdf';
+    setBusy('file');
+    try {
+      let items: Candidate[] = [];
+      if (isPdf) {
+        if (!canReadPdf) { setMsg({ text: 'Reading PDFs works in the Android app.' }); return; }
+        const pages = await pdfLines(f.uri, 40);
+        const st = parseStatement(pages);
+        items = fromRows(st.rows, 'pdf', st.bank ? titleCase(st.bank) : undefined, st.last4);
+        if (!items.length) { setMsg({ text: `Read ${pages.length} page${pages.length === 1 ? '' : 's'} but found no transaction rows. Very faint scans or unusual layouts may not work yet.` }); return; }
+      } else if (/\.xlsx?$/i.test(f.name)) {
+        setMsg({ text: 'For Excel files, open the sheet and save it as CSV (File › Save as › CSV), then pick the CSV here.' });
+        return;
+      } else {
+        const text = Platform.OS === 'web' && f.file ? await f.file.text() : await new File(f.uri).text();
+        items = fromRows(parseCsv(text), 'csv');
+        if (!items.length) { setMsg({ text: 'No rows found. The sheet needs a header row with Date, Description and Amount (or Debit and Credit) columns.' }); return; }
+      }
+      const fresh = items.filter((c) => !seen.has(c.key));
+      if (!fresh.length) setMsg({ text: 'Every row in this file is already imported.' });
+      else navigation.navigate('ImportReview', { source: isPdf ? 'pdf' : 'csv', items: fresh, cards: [], skipped: items.length - fresh.length, file: f.name });
+    } catch (e: any) {
+      setMsg({ text: e?.code === 'E_PASSWORD' ? 'This PDF has a password. Open it once, save or print it as a new PDF without the password, then pick that copy.' : e?.message ?? 'Could not read this file.' });
+    } finally {
+      setBusy(null);
+      // Drop the app's cached copy of the statement right away.
+      try { if (Platform.OS !== 'web') new File(f.uri).delete(); } catch {}
+    }
+  };
+
+  const block = (Icon: LucideIcon, title: string, body: string, children: React.ReactNode, tag?: string) => (
+    <Card>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <IconCircle Icon={Icon} square />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T v="title" style={{ flex: 1 }}>{title}</T>
+            {tag ? <Pill text={tag} tone="mut" /> : null}
+          </View>
+          <T v="label" style={{ marginTop: 4 }}>{body}</T>
+        </View>
+      </View>
+      <View style={{ marginTop: 14 }}>{children}</View>
+    </Card>
+  );
+
   return (
     <Screen>
-      <Header title="Import" onBack={() => navigation.goBack()} />
-      <View style={{ marginTop: 12 }}>
-        <T v="h1">Bring entries in automatically</T>
-        <T v="label" style={{ marginTop: 8 }}>
-          This build doesn't read files or SMS yet. These are next, and each will show you the rows before anything is saved.
-        </T>
-      </View>
-      <View style={{ gap: 12, marginTop: 20 }}>
-        {SOURCES.map((s) => (
-          <Card key={s.title}>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <IconCircle Icon={s.Icon} />
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <T v="title" style={{ flex: 1 }}>{s.title}</T>
-                  <Pill text="Next build" tone="mut" />
-                </View>
-                <T v="label" style={{ marginTop: 4 }}>{s.body}</T>
-              </View>
+      <Header title="Import" sub="Fill entries in from your bank" onBack={() => navigation.goBack()} />
+      <View style={{ gap: 12, marginTop: 8 }}>
+        {block(MessageSquareText, 'Bank SMS', 'Reads debit and credit alerts from bank senders: amount, bank, account or card, date and who it was paid to. OTPs and offers are skipped. Card alerts also update the card’s limit and dues.', (
+          <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+              {SPANS.map(([k, l]) => <Chip key={k} label={l} on={span === k} onPress={() => setSpan(k)} />)}
             </View>
-          </Card>
+            {canReadSms
+              ? <Button title={busy === 'sms' ? 'Reading…' : 'Read bank SMS'} disabled={!!busy} onPress={goSms} />
+              : <T v="caption">Works in the Android app; not in this preview.</T>}
+          </>
+        ), smsDone ? `${smsDone} imported` : undefined)}
+
+        {block(FileText, 'Statement PDF or CSV', 'Pick a statement your bank emailed or you downloaded. Every row is shown for review first, and rows you already added by hand are spotted.', (
+          <Button title={busy === 'file' ? 'Reading file…' : 'Pick a file'} kind="tonal" Icon={FileSpreadsheet} disabled={!!busy} onPress={goFile} />
         ))}
+
+        {busy && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
+            <ActivityIndicator color={C.navy} />
+            <T v="label" style={{ flex: 1 }}>{busy === 'sms' ? 'Reading messages on this phone…' : 'Reading pages on this phone. Long PDFs take a few seconds.'}</T>
+          </View>
+        )}
+        {msg && (
+          <View style={{ padding: 14, borderRadius: 12, backgroundColor: C.downBg }}>
+            <T v="label" style={{ color: C.ink, fontFamily: F.semi }}>{msg.text}</T>
+            {msg.settings && <Button title="Open settings" size="sm" kind="tonal" style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => Linking.openSettings()} />}
+          </View>
+        )}
       </View>
-      <View style={{ marginTop: 16, padding: 12, borderRadius: 10, backgroundColor: C.mist }}>
-        <T v="caption" style={{ color: C.ink2 }}>Everything stays on this phone. Nothing is uploaded anywhere.</T>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: C.mist }}>
+        <ShieldCheck size={18} color={C.navy} strokeWidth={2.3} />
+        <T v="caption" style={{ color: C.ink2, flex: 1 }}>Messages and files are read on this phone only. Nothing is uploaded, and a picked file is removed from the app’s cache once read.</T>
       </View>
     </Screen>
   );

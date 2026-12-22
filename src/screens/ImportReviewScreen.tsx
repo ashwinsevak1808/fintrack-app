@@ -1,0 +1,213 @@
+import React, { useMemo, useState } from 'react';
+import { FlatList, Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AlertTriangle, Check, CheckCheck, CreditCard, Landmark } from 'lucide-react-native';
+import { CatId, Tx } from '../types';
+import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
+import { C, F } from '../theme';
+import { useStore } from '../store';
+import { compact, fmtDay } from '../lib/format';
+import { CardUpdate, Candidate, applyCardUpdates, groupKey, guessAccount, looksAdded } from '../lib/importer';
+import { Amt, Button, Chip, Field, Header, Label, Sheet, T, UnderlineTabs, useRupees } from '../ui/kit';
+import { SelectField, SelectSheet } from '../ui/ds';
+import { BankMark, Glow } from '../ui/brand';
+import { CAT_ICON } from '../ui/parts';
+
+type Tab = 'all' | 'out' | 'in';
+
+export function ImportReviewScreen({ navigation, route }: any) {
+  const s = useStore();
+  const rs = useRupees();
+  const { source, cards: cardUps = [], skipped = 0, file } = route.params as { source: 'sms' | 'pdf' | 'csv'; items: Candidate[]; cards: CardUpdate[]; skipped?: number; file?: string };
+  const [items, setItems] = useState<Candidate[]>(() => [...(route.params.items as Candidate[])].sort((a, b) => b.date.localeCompare(a.date)));
+  const dupes = useMemo(() => new Set(items.filter((c) => looksAdded(c, s.tx)).map((c) => c.key)), []);
+  const [on, setOn] = useState<Set<string>>(() => new Set(items.filter((c) => !c.billpay && !dupes.has(c.key)).map((c) => c.key)));
+  const [tab, setTab] = useState<Tab>('all');
+  const live = s.accounts.filter((a) => !a.archived);
+
+  // Where each source (bank + account / card) goes in your books.
+  const groups = useMemo(() => {
+    const m = new Map<string, { key: string; bank?: string; card: boolean; last4?: string; n: number; first: Candidate }>();
+    for (const c of items) {
+      const k = groupKey(c);
+      const g = m.get(k);
+      if (g) g.n++; else m.set(k, { key: k, bank: c.bank, card: c.via === 'card', last4: c.last4, n: 1, first: c });
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  }, [items]);
+  const [map, setMap] = useState<Record<string, string | undefined>>(() => Object.fromEntries(groups.map((g) => [g.key, guessAccount(g.first, s.accounts)])));
+  const [alloc, setAlloc] = useState<string>('');
+  const [pick, setPick] = useState<string | null>(null);       // group whose account is being chosen
+  const [pickAlloc, setPickAlloc] = useState(false);
+  const [edit, setEdit] = useState<Candidate | null>(null);
+
+  const list = items.filter((c) => tab === 'all' || c.dir === tab);
+  const chosen = items.filter((c) => on.has(c.key));
+  const tin = chosen.filter((c) => c.dir === 'in').reduce((x, c) => x + c.amount, 0);
+  const tout = chosen.filter((c) => c.dir === 'out').reduce((x, c) => x + c.amount, 0);
+  const allOn = list.length > 0 && list.every((c) => on.has(c.key));
+  const missing = groups.filter((g) => !map[g.key] && items.some((c) => groupKey(c) === g.key && on.has(c.key)));
+  const changedCards = applyCardUpdates(s.cards, cardUps);
+
+  const toggle = (k: string) => setOn((cur) => { const n = new Set(cur); n.has(k) ? n.delete(k) : n.add(k); return n; });
+  const accName = (id?: string) => s.accounts.find((a) => a.id === id)?.name;
+  const srcLabel = (g: { bank?: string; card: boolean; last4?: string }) => `${g.bank ?? (source === 'csv' ? 'Sheet' : 'Statement')}${g.card ? ' card' : ''}${g.last4 ? ` ••${g.last4}` : ''}`;
+
+  const save = () => {
+    const txs: Tx[] = chosen.map((c) => ({
+      id: c.key, date: c.date, amount: Math.round(c.amount * 100) / 100, dir: c.dir, cat: c.cat, title: c.title,
+      note: c.source === 'sms' ? undefined : c.note, account: map[groupKey(c)]!,
+      alloc: c.dir === 'out' && alloc ? alloc : undefined,
+    }));
+    // Everything reviewed is remembered, so unticked rows are not offered again next time.
+    s.importTxs(txs, items.map((c) => c.key));
+    changedCards.forEach((c) => s.saveCard(c));
+    navigation.navigate('Tabs', { screen: 'Activity' });
+  };
+
+  const header = (
+    <View>
+      <Header title="Review" sub={source === 'sms' ? 'From bank SMS' : file ?? 'From statement'} onBack={() => navigation.goBack()} />
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 14, padding: 12 }}>
+          <T v="caption">Received</T>
+          <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.up, marginTop: 2 }}>+{rs(tin)}</Amt>
+        </View>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 14, padding: 12 }}>
+          <T v="caption">Spent</T>
+          <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }}>−{rs(tout)}</Amt>
+        </View>
+      </View>
+      {skipped > 0 && <T v="caption" style={{ marginTop: 10 }}>{skipped} already imported earlier and left out.</T>}
+
+      {groups.length > 0 && (
+        <View style={{ marginTop: 16, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.ink, marginTop: 8 }}>Which account is this?</Text>
+          {groups.map((g) => (
+            <Pressable key={g.key} onPress={() => setPick(g.key)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+              {g.bank ? <BankMark name={g.bank} size={34} /> : <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}><Landmark size={16} color={C.navy} /></View>}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: C.ink }} numberOfLines={1}>{srcLabel(g)} · {g.n}</Text>
+                <Text style={{ fontFamily: F.semi, fontSize: 12, color: map[g.key] ? C.ink3 : C.down }} numberOfLines={1}>
+                  {map[g.key] ? `${g.card ? 'Spends paid from' : 'Goes into'} ${accName(map[g.key])}` : live.length ? 'Pick an account' : 'Add a bank account first'}
+                </Text>
+              </View>
+              <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>Change</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {s.allocs.length > 0 && tout > 0 && (
+        <View style={{ marginTop: 12, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>
+          <SelectField label="Put spends in allocation" value={s.allocs.find((a) => a.id === alloc)?.name ?? 'None, sort later'} onPress={() => setPickAlloc(true)} />
+        </View>
+      )}
+
+      {changedCards.length > 0 && (
+        <View style={{ marginTop: 12, backgroundColor: C.surface, borderRadius: 14, padding: 14, gap: 8 }}>
+          {changedCards.map((c) => (
+            <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <CreditCard size={16} color={C.navy} strokeWidth={2.3} />
+              <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 12.5, color: C.ink2 }}>
+                {c.bank} ••{c.last4}: {c.available !== undefined ? `${compact(c.available)} available` : ''}{c.outstanding ? ` · ${compact(c.outstanding)} due` : ''}{c.dueDate ? ` by ${fmtDay(c.dueDate)}` : ''}
+              </Text>
+            </View>
+          ))}
+          <T v="caption">Card limits and dues update when you import.</T>
+        </View>
+      )}
+      {cardUps.length > 0 && changedCards.length === 0 && (
+        <T v="caption" style={{ marginTop: 10 }}>Card alerts were found, but no matching credit card is saved. Add the card in Wallet to track its limit and dues.</T>
+      )}
+
+      <UnderlineTabs value={tab} onChange={setTab} style={{ marginTop: 16 }}
+        items={[['all', 'All', items.length], ['out', 'Spent', items.filter((c) => c.dir === 'out').length], ['in', 'Received', items.filter((c) => c.dir === 'in').length]]} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, marginBottom: 8 }}>
+        <T v="caption" style={{ flex: 1 }}>{chosen.length} of {items.length} picked · tap the amount to edit</T>
+        <Chip label={allOn ? 'Clear' : 'Select all'} Icon={CheckCheck} on={allOn}
+          onPress={() => setOn((cur) => { const n = new Set(cur); list.forEach((c) => (allOn ? n.delete(c.key) : n.add(c.key))); return n; })} />
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+      <Glow />
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+        <FlatList
+          data={list}
+          keyExtractor={(c) => c.key}
+          ListHeaderComponent={header}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+          renderItem={({ item: c, index }) => {
+            const sel = on.has(c.key);
+            const Icon = CAT_ICON[c.cat];
+            const flag = c.billpay ? 'Card bill: card spends already count' : dupes.has(c.key) ? 'Looks already added' : null;
+            return (
+              <Pressable onPress={() => toggle(c.key)} onLongPress={() => setEdit(c)} delayLongPress={300}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 14, backgroundColor: C.surface,
+                  borderTopLeftRadius: index === 0 ? 14 : 0, borderTopRightRadius: index === 0 ? 14 : 0,
+                  borderBottomLeftRadius: index === list.length - 1 ? 14 : 0, borderBottomRightRadius: index === list.length - 1 ? 14 : 0,
+                  borderTopWidth: index ? 1 : 0, borderTopColor: C.line }}>
+                <View style={{ width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? C.navy : 'transparent', borderWidth: sel ? 0 : 2, borderColor: '#B5BDD0' }}>
+                  {sel && <Check size={14} color="#fff" strokeWidth={3} />}
+                </View>
+                <View style={{ flex: 1, minWidth: 0, opacity: sel ? 1 : 0.55 }}>
+                  <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.ink }} numberOfLines={1}>{c.title}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}>
+                    <Icon size={12} color={C.ink3} strokeWidth={2.3} />
+                    <Text style={{ fontFamily: F.semi, fontSize: 12, color: C.ink3, flexShrink: 1 }} numberOfLines={1}>{fmtDay(c.date)} · {CATS[c.cat].name}{c.bank ? ` · ${c.bank}` : ''}</Text>
+                  </View>
+                  {flag && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
+                      <AlertTriangle size={11} color={C.warn} strokeWidth={2.5} />
+                      <Text style={{ fontFamily: F.semi, fontSize: 11, color: C.warn }}>{flag}</Text>
+                    </View>
+                  )}
+                </View>
+                <Pressable onPress={() => setEdit(c)} hitSlop={6} accessibilityLabel={`Edit ${c.title}`}>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: c.dir === 'in' ? C.up : C.ink, opacity: sel ? 1 : 0.55 }}>{c.dir === 'in' ? '+' : '−'}{rs(c.amount)}</Amt>
+                </Pressable>
+              </Pressable>
+            );
+          }}
+        />
+        <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, backgroundColor: C.bg }}>
+          {missing.length > 0 && <T v="caption" style={{ color: C.down, marginBottom: 8 }}>Pick an account for {srcLabel(missing[0])} first.</T>}
+          <Button title={chosen.length ? `Import ${chosen.length} ${chosen.length === 1 ? 'entry' : 'entries'}` : changedCards.length ? 'Update cards only' : 'Pick entries to import'}
+            disabled={missing.length > 0 || (!chosen.length && !changedCards.length)} onPress={save} />
+        </View>
+      </SafeAreaView>
+
+      <SelectSheet visible={!!pick} onClose={() => setPick(null)} title="Pick the account"
+        options={live.map((a) => ({ value: a.id, label: a.name, sub: a.last4 ? `••${a.last4}` : a.type, mark: <BankMark name={a.name} size={32} /> }))}
+        value={pick ? map[pick] : undefined} onSelect={(v) => { const g = pick!; setMap((m) => ({ ...m, [g]: v })); setPick(null); }} />
+      <SelectSheet visible={pickAlloc} onClose={() => setPickAlloc(false)} title="Allocation for spends"
+        options={[{ value: '', label: 'None, sort later' }, ...s.allocs.filter((a) => !a.archived).map((a) => ({ value: a.id, label: a.name }))]}
+        value={alloc} onSelect={(v) => { setAlloc(v); setPickAlloc(false); }} />
+
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title="Edit entry" sub={edit ? `${fmtDay(edit.date)} · ${rs(edit.amount)}` : ''}
+        footer={<Button title="Done" size="md" onPress={() => setEdit(null)} />}>
+        {edit && (
+          <View>
+            <Field label="Title" value={edit.title} onChangeText={(v) => { const n = { ...edit, title: v }; setEdit(n); setItems((l) => l.map((x) => (x.key === n.key ? n : x))); }} />
+            <Label style={{ marginTop: 16 }}>Category</Label>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(edit.dir === 'in' ? IN_CATS : OUT_CATS).map((k: CatId) => (
+                <Chip key={k} label={CATS[k].name} Icon={CAT_ICON[k]} on={edit.cat === k}
+                  onPress={() => { const n = { ...edit, cat: k }; setEdit(n); setItems((l) => l.map((x) => (x.key === n.key ? n : x))); }} />
+              ))}
+            </View>
+            {edit.note ? (
+              <View style={{ marginTop: 16, padding: 12, borderRadius: 10, backgroundColor: C.bg }}>
+                <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: C.ink3 }}>{edit.source === 'sms' ? 'Message' : 'Statement line'}</Text>
+                <Text selectable style={{ fontFamily: F.med, fontSize: 13, lineHeight: 19, color: C.ink2, marginTop: 4 }}>{edit.note}</Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </Sheet>
+    </View>
+  );
+}

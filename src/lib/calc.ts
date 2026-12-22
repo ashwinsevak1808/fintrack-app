@@ -1,4 +1,4 @@
-import { Allocation, BankAccount, CatId, Investment, Loan, Sweep, Tx } from '../types';
+import { Allocation, BankAccount, BankCard, CatId, Investment, Loan, Sweep, Tx } from '../types';
 import { addMonths, dayOf, daysIn, fyStartYear, monthKey } from './format';
 
 export type Range = { kind: 'month'; month: string } | { kind: 'fy'; year: number } | { kind: 'life' };
@@ -42,6 +42,7 @@ export interface Book {
   openings: Record<string, Record<string, number>>;
   investments: Investment[];
   loans: Loan[];
+  cards?: BankCard[];
 }
 
 export const isActive = (a: Allocation, month: string) => month >= a.since && (!a.archived || month < a.archived);
@@ -159,11 +160,16 @@ export function lendingTotals(loans: Loan[]) {
   return { owedToMe, iOwe };
 }
 
+// What a credit card currently owes: the reported outstanding, or limit minus available.
+export const cardDue = (c: { kind: string; limit?: number; available?: number; outstanding?: number }) =>
+  c.kind !== 'Credit' ? 0 : c.outstanding ?? (c.limit && c.available !== undefined ? Math.max(0, c.limit - c.available) : 0);
+
 export function netWorth(b: Book, month: string) {
   const banks = bankTotal(b, month);
   const inv = investTotals(b.investments).current;
   const { owedToMe, iOwe } = lendingTotals(b.loans);
-  return { banks, inv, owedToMe, iOwe, total: banks + inv + owedToMe - iOwe };
+  const cards = (b.cards ?? []).reduce((x, c) => x + cardDue(c), 0);
+  return { banks, inv, owedToMe, iOwe, cards, total: banks + inv + owedToMe - iOwe - cards };
 }
 
 /* ---------- Series for charts ---------- */

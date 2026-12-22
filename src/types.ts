@@ -62,6 +62,13 @@ export interface BankCard {
   expiry: string;
   holder: string;
   theme: CardTheme;
+  // Credit cards: read from bank SMS or typed in. Never the card number.
+  limit?: number;        // total credit limit
+  available?: number;    // available limit last reported
+  outstanding?: number;  // amount owed / statement total due
+  minDue?: number;
+  dueDate?: string;      // YYYY-MM-DD
+  synced?: string;       // ISO date-time the numbers were last updated
 }
 
 export interface VaultItem {

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarDays, Check } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { ageFrom, initials } from '../lib/format';
 import { useStore } from '../store';
+import { FormScroll, KeyboardLift } from '../ui/keyboard';
 import { Button, Card, Chip, Field, Header, Label, T, thud } from '../ui/kit';
 import { Glow } from '../ui/brand';
 import { DateSheet, SelectField } from '../ui/ds';
@@ -54,9 +55,9 @@ export function EditProfileScreen({ navigation }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
     <Glow />
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardLift style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20 }}><Header title="Edit profile" onBack={() => navigation.goBack()} /></View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <FormScroll contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={{ alignItems: 'center', marginVertical: 8 }}>
             <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: F.bold, fontSize: 22, color: '#fff' }}>{name.trim() ? initials(name) : 'Me'}</Text>
@@ -91,11 +92,11 @@ export function EditProfileScreen({ navigation }: any) {
             </View>
           </Card>
           <T v="caption" style={{ marginTop: 12, textAlign: 'center' }}>Saved only on this phone.</T>
-        </ScrollView>
+        </FormScroll>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Button title="Save profile" Icon={Check} onPress={save} disabled={tried && bad} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardLift>
       <DateSheet visible={dobOpen} onClose={() => setDobOpen(false)} value={dobIso || undefined} onSave={setDobIso} title="Date of birth" />
     </SafeAreaView>
     </View>

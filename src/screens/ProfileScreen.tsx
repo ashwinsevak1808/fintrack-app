@@ -88,7 +88,7 @@ export function ProfileScreen({ navigation }: any) {
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily, month start and end, salary" chevron onPress={() => navigation.navigate('Notifications')} />
         <Divider inset={48} />
-        <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Excel, PDF and SMS (next build)" chevron onPress={() => navigation.navigate('Import')} />
+        <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Bank SMS, statement PDF or CSV" chevron onPress={() => navigation.navigate('Import')} />
       </Card>
 
       <Section title="Vault" action="Add" onAction={() => setAdding(true)} />

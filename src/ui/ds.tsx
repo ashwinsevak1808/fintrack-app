@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { C, F, NAVY, R } from '../theme';
 import { Glow } from './brand';
 import { Data, useStore } from '../store';
+import { FormScroll } from './keyboard';
 import { BackButton, Button, Divider, IconCircle, Sheet, Spring, T, inputStyle, tap, thud } from './kit';
 
 /* ---------- Scaffold ---------- */
@@ -18,7 +19,7 @@ export function Scaffold({ children, scroll = true, pad = 20, edges = ['top'] as
       <Glow />
       <SafeAreaView edges={edges} style={{ flex: 1 }}>
         {scroll
-          ? <ScrollView contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 48 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          ? <FormScroll contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 48 }}>{children}</FormScroll>
           : <View style={{ flex: 1, paddingHorizontal: pad }}>{children}</View>}
       </SafeAreaView>
     </View>
@@ -262,8 +263,10 @@ export function DateSheet({ visible, onClose, value, onSave, title = 'Date of bi
 
 /* ---------- Swipe to delete ---------- */
 // Swipe a row left to show Delete; swipe all the way to delete straight away.
-export function SwipeRow({ children, onDelete, label = 'Delete', style }: { children: React.ReactNode; onDelete: () => void; label?: string; style?: any }) {
+export function SwipeRow({ children, onDelete, label = 'Delete', style, disabled }: { children: React.ReactNode; onDelete: () => void; label?: string; style?: any; disabled?: boolean }) {
   const x = useRef(new Animated.Value(0)).current;
+  const off = useRef(false);
+  off.current = !!disabled;
   const [w, setW] = useState(360);
   const open = useRef(false);
   const cb = useRef(onDelete);
@@ -278,7 +281,7 @@ export function SwipeRow({ children, onDelete, label = 'Delete', style }: { chil
     });
   };
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onMoveShouldSetPanResponder: (_, g) => !off.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderMove: (_, g) => x.setValue(Math.min(0, g.dx + (open.current ? -88 : 0))),
     onPanResponderRelease: (_, g) => {
       const at = g.dx + (open.current ? -88 : 0);

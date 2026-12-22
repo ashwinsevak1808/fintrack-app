@@ -8,6 +8,7 @@ import { accountMonth, allocRow, isActive } from '../lib/calc';
 import { compact, inr, monthLabel, monthName } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
+import { FormScroll, KeyboardLift } from '../ui/keyboard';
 import { Glow } from '../ui/brand';
 import { Amt, Button, Card, Chip, Divider, Field, Header, Label, Section, T, thud, useRupees } from '../ui/kit';
 import { AllocIcon } from '../ui/parts';
@@ -55,10 +56,11 @@ export function StartMonthScreen({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
     <Glow />
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+      <KeyboardLift style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20 }}>
         <Header title="New month" onBack={() => navigation.goBack()} close />
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 14, padding: 18 }}>
           <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{from ? `Carrying forward from ${monthLabel(from)}` : 'First record'}</Text>
           <Text style={{ fontFamily: F.bold, fontSize: 24, color: '#fff', letterSpacing: -0.5, marginTop: 4 }}>Start {monthLabel(month)}</Text>
@@ -135,10 +137,11 @@ export function StartMonthScreen({ navigation, route }: any) {
             ))}
           </Card>
         )}
-      </ScrollView>
+      </FormScroll>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Button title={`Start ${monthName(month)} and plan it`} Icon={ArrowRight} onPress={start} />
       </View>
+      </KeyboardLift>
     </SafeAreaView>
     </View>
   );

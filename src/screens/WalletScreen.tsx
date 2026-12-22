@@ -5,8 +5,8 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, CreditCard, Keybo
 import { BankCard, IdKind, PayId } from '../types';
 import { ID_KINDS } from '../data/seed';
 import { C, F, float, shadow } from '../theme';
-import { accountMonth } from '../lib/calc';
-import { compact, monthLabel, uid } from '../lib/format';
+import { accountMonth, cardDue } from '../lib/calc';
+import { compact, fmtDay, monthLabel, uid } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Card, Chip, Divider, Empty, Field, IconBtn, IconCircle, Label, Screen, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
 import { CARD_H, CardFace } from '../ui/parts';
@@ -24,6 +24,8 @@ const SWIPE = 90;     // drag distance that sends the front card to the back
 // A real deck: the front card sits on top, the next two peek out underneath, smaller.
 // Swipe the front card sideways (or tap the arrows or dots) to send it to the back.
 function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: BankCard) => void; onRemove: (c: BankCard) => void }) {
+  const s = useStore();
+  const rs = useRupees();
   const n = cards.length;
   const [front, setFront] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
@@ -90,6 +92,36 @@ function Wallet({ cards, onEdit, onRemove }: { cards: BankCard[]; onEdit: (c: Ba
         </View>
         <IconBtn Icon={ChevronRight} label="Next card" size={36} onPress={() => go(1)} />
       </View>
+
+      {c.kind === 'Credit' && (c.limit || c.available !== undefined || c.outstanding) ? (() => {
+        const due = cardDue(c);
+        const lim = c.limit ?? (c.available !== undefined ? c.available + due : 0);
+        const used = lim ? Math.min(1, due / lim) : 0;
+        return (
+          <Card style={{ marginTop: 16 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+              <View>
+                <T v="caption">Due on this card</T>
+                <Text style={{ fontFamily: F.bold, fontSize: 24, color: due ? C.ink : C.up, letterSpacing: -0.6, marginTop: 2 }}>{rs(due)}</Text>
+              </View>
+              {c.dueDate ? <View style={{ alignItems: 'flex-end' }}><T v="caption">Pay by</T><Text style={{ fontFamily: F.bold, fontSize: 14, color: c.dueDate < new Date().toISOString().slice(0, 10) && due ? C.down : C.ink }}>{fmtDay(c.dueDate)}</Text></View> : null}
+            </View>
+            {lim > 0 && (
+              <>
+                <View style={{ height: 8, borderRadius: 4, backgroundColor: C.mist, marginTop: 12, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.max(2, used * 100)}%`, height: 8, borderRadius: 4, backgroundColor: used > 0.75 ? C.down : C.navy }} />
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                  <T v="caption">{Math.round(used * 100)}% of {compact(lim, s.hidden)} used</T>
+                  {c.available !== undefined && <T v="caption">{compact(c.available, s.hidden)} available</T>}
+                </View>
+              </>
+            )}
+            {c.minDue ? <T v="caption" style={{ marginTop: 6 }}>Minimum due {rs(c.minDue)}</T> : null}
+            {c.synced ? <T v="caption" style={{ marginTop: 6 }}>From bank SMS, {fmtDay(c.synced.slice(0, 10))}</T> : null}
+          </Card>
+        );
+      })() : null}
 
       <Card pad={0} style={{ paddingHorizontal: 16, marginTop: 16 }}>
         <DetailRow Icon={CreditCard} label="Card number" value={c.last4 ? `•••• •••• •••• ${c.last4}` : 'Not added'} muted={!c.last4} />

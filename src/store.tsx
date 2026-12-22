@@ -27,6 +27,7 @@ export interface Data {
   recent: string[];                                   // recent searches
   bio: boolean;
   dismissed: string[];
+  seen?: string[];                                    // SMS / statement lines already imported, so they never come in twice
 }
 
 const thisMonth = () => monthKey(todayISO());
@@ -76,6 +77,8 @@ interface Store extends Data {
   addTx: (t: Tx) => void;
   updateTx: (t: Tx) => void;
   removeTx: (id: string) => void;
+  removeTxs: (ids: string[]) => void;
+  importTxs: (list: Tx[], seen: string[]) => void;
   addLoan: (l: Loan) => void;
   updateLoan: (id: string, patch: Partial<Loan>) => void;
   removeLoan: (id: string) => void;
@@ -163,6 +166,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addTx: (t) => update((d) => ({ ...d, tx: [...d.tx, t], months: withRecord(d, t.date) })),
     updateTx: (t) => update((d) => ({ ...d, tx: d.tx.map((x) => (x.id === t.id ? t : x)), months: withRecord(d, t.date) })),
     removeTx: (id) => update((d) => ({ ...d, tx: d.tx.filter((t) => t.id !== id) })),
+    removeTxs: (ids) => { const k = new Set(ids); update((d) => ({ ...d, tx: d.tx.filter((t) => !k.has(t.id)) })); },
+    importTxs: (list, seen) => update((d) => {
+      const have = new Set(d.tx.map((t) => t.id));
+      const fresh = list.filter((t) => !have.has(t.id));
+      const months = [...new Set([...d.months, ...fresh.map((t) => t.date.slice(0, 7))])].sort();
+      return { ...d, tx: [...d.tx, ...fresh], months, seen: [...new Set([...(d.seen ?? []), ...seen])].slice(-5000) };
+    }),
     addLoan: (l) => update((d) => ({ ...d, loans: [...d.loans, l] })),
     updateLoan: (id, patch) => update((d) => ({ ...d, loans: d.loans.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
     removeLoan: (id) => update((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== id) })),

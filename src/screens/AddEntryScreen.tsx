@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { budgetAlert } from '../lib/notify';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertTriangle, CalendarDays, Plus, CheckCircle2, ChevronLeft, ChevronRight, Landmark } from 'lucide-react-native';
 import { AccountId, CatId, EntryType } from '../types';
@@ -10,6 +10,7 @@ import { allocRow, isActive, monthPlan } from '../lib/calc';
 import { iconOf } from '../lib/icons';
 import { addDays, inr, monthKey, relDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
+import { FormScroll, KeyboardLift, announceFocus } from '../ui/keyboard';
 import { Button, Chip, Empty, Field, Header, IconBtn, Label, Sheet, Spring, T, UnderlineTabs, inputStyle, tap, useRupees } from '../ui/kit';
 import { BankMark, Glow } from '../ui/brand';
 import { DateSheet, SelectField, SelectSheet } from '../ui/ds';
@@ -117,19 +118,19 @@ export function AddEntryScreen({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
       <Glow />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardLift style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20 }}>
           <Header title={editing ? 'Edit entry' : 'New entry'} onBack={() => navigation.goBack()} close />
           <UnderlineTabs items={[['out', 'Expense'], ['in', 'Income'], ['transfer', 'Transfer'], ['lent', 'Lent']]} value={type} onChange={switchType} style={{ marginTop: 2 }} />
         </View>
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <FormScroll style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 20 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={[card, { padding: 16 }]}>
             <Label style={{ marginBottom: 2, color: focus ? C.navy : C.ink3 }}>Amount</Label>
             <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: focus ? C.navy : C.line, paddingBottom: 4 }}>
               <Text style={{ fontFamily: F.bold, fontSize: 38, color: value ? C.ink : C.ink3, letterSpacing: -1, marginRight: 4 }}>₹</Text>
               <TextInput value={shown} onChangeText={onAmount} placeholder="0" placeholderTextColor="#C2C8D6" keyboardType="decimal-pad" autoFocus={!editing}
-                onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel="Amount" returnKeyType="done"
+                onFocus={() => { setFocus(true); announceFocus(); }} onBlur={() => setFocus(false)} accessibilityLabel="Amount" returnKeyType="done"
                 style={[inputStyle, { flex: 1, minWidth: 0, fontFamily: F.bold, fontSize: 38, color: C.ink, letterSpacing: -1, paddingVertical: 2, fontVariant: ['tabular-nums'] }]} />
             </View>
             {isOut && value > 0 && budget > 0 ? (
@@ -190,12 +191,12 @@ export function AddEntryScreen({ navigation, route }: any) {
               <IconBtn Icon={ChevronRight} label="Next day" size={40} onPress={() => date < todayISO() && setDate(addDays(date, 1))} />
             </View>
           </View>
-        </ScrollView>
+        </FormScroll>
 
         <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 }}>
           <Button title={saveLabel} Icon={ready ? CheckCircle2 : undefined} disabled={!ready} onPress={save} />
         </View>
-        </KeyboardAvoidingView>
+        </KeyboardLift>
       </SafeAreaView>
 
       <SelectSheet visible={pick === 'from'} onClose={() => setPick(null)} title={type === 'transfer' ? 'Move from' : type === 'in' ? 'Received into' : 'Paid from'}

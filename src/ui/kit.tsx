@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
-  Switch, Text, TextInput, TextProps, TextStyle, View, ViewStyle,
+  Animated, Easing, Modal, PanResponder, Platform, Pressable, StyleProp, StyleSheet,
+  Switch, Text, TextInput, TextProps, TextStyle, View, ViewStyle, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -12,6 +12,7 @@ import { C, F, R } from '../theme';
 import { inr } from '../lib/format';
 import { useStore } from '../store';
 import { Glow } from './brand';
+import { FormScroll, KeyboardLift, announceFocus } from './keyboard';
 
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 export const thud = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
@@ -296,7 +297,7 @@ export function Screen({ children, scroll = true, pad = 20, overlay }: { childre
       <Glow />
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         {scroll
-          ? <ScrollView contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          ? <FormScroll contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 40 }}>{children}</FormScroll>
           : <View style={{ flex: 1 }}>{children}</View>}
       </SafeAreaView>
       {overlay}
@@ -373,7 +374,7 @@ export function Field({ label, value, onChangeText, placeholder, secure, numeric
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
         {prefix ? <Text style={{ fontFamily: F.semi, fontSize: 16, color: active ? C.ink : C.ink3, marginRight: 3 }}>{prefix}</Text> : null}
         <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#B8BDCC" secureTextEntry={secure} maxLength={maxLength}
-          autoFocus={autoFocus} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+          autoFocus={autoFocus} onFocus={() => { setFocus(true); announceFocus(); }} onBlur={() => setFocus(false)}
           keyboardType={keyboard ?? (numeric ? 'number-pad' : 'default')} autoCapitalize={caps ?? (numeric || secure || keyboard === 'email-address' ? 'none' : 'words')}
           multiline={multiline} editable={!disabled} textAlignVertical={multiline ? 'top' : 'center'}
           style={[inputStyle, { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 6, color: disabled ? C.ink3 : C.ink }, multiline && { minHeight: 72, lineHeight: 22 }]} />
@@ -388,11 +389,12 @@ export function Field({ label, value, onChangeText, placeholder, secure, numeric
 }
 
 export function Sheet({ visible, onClose, children, title, sub, footer }: { visible: boolean; onClose: () => void; children: React.ReactNode; title?: string; sub?: string; footer?: React.ReactNode }) {
+  const { height } = useWindowDimensions();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <KeyboardLift style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15,21,48,0.45)' }]} />
-        <SafeAreaView edges={['bottom']} style={{ backgroundColor: C.surface, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, maxHeight: '90%' }}>
+        <SafeAreaView edges={['bottom']} style={{ backgroundColor: C.surface, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, maxHeight: height * 0.9, flexShrink: 1 }}>
           <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#D9DDE8', marginTop: 8 }} />
           {title ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 }}>
@@ -403,10 +405,10 @@ export function Sheet({ visible, onClose, children, title, sub, footer }: { visi
               <IconBtn Icon={X} label="Close" tone="ghost" size={32} onPress={onClose} />
             </View>
           ) : null}
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: title ? 12 : 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
+          <FormScroll style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto' }} contentContainerStyle={{ padding: 20, paddingTop: title ? 12 : 16 }}>{children}</FormScroll>
           {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }}>{footer}</View> : null}
         </SafeAreaView>
-      </KeyboardAvoidingView>
+      </KeyboardLift>
     </Modal>
   );
 }
