@@ -1,192 +1,188 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
-import Svg, { Circle, G } from 'react-native-svg';
+import { Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { CatId } from '../types';
 import { CATS } from '../data/seed';
-import { C, F, PALETTE } from '../theme';
-import { Range, byDateDesc, inRange, summary } from '../lib/calc';
-import { compact, fmtDay, fyLabel, fyStartYear, monthName, pct1 } from '../lib/format';
+import { C, F } from '../theme';
+import { Range, dailyCumulative, inRange, monthPlan, monthSeries, summary, weekly } from '../lib/calc';
+import { compact, daysIn, dayOf, fmtDay, fyLabel, fyMonths, fyStartYear, monthKey, monthLabel, monthShort, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Avatar, BigMoney, Card, Divider, IconCircle, Pill, Screen, Bar, Section, Segmented, T, TitleBar, useRupees } from '../ui/kit';
-import { CAT_ICON } from '../ui/parts';
+import { Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees } from '../ui/kit';
+import { BarChart, Donut, Legend, LineChart } from '../ui/charts';
+import { MonthFilter } from '../ui/parts';
 
-type Span = 'month' | 'fy' | 'life';
+const SHADES = ['#1F2D66', '#7E90CC', '#C5CFEC', '#3A4E93', '#A3B1DE', '#545C78', '#5B6FB4', '#DDE3F3'];
+type Kind = 'month' | 'fy' | 'life';
 
-function Donut({ parts, size = 132, stroke = 16 }: { parts: { value: number; color: string }[]; size?: number; stroke?: number }) {
-  const r = (size - stroke) / 2;
-  const circ = 2 * Math.PI * r;
-  const total = parts.reduce((s, p) => s + p.value, 0) || 1;
-  const gap = parts.length > 1 ? 3 : 0;
-  let offset = 0;
-  return (
-    <Svg width={size} height={size}>
-      <Circle cx={size / 2} cy={size / 2} r={r} stroke={C.mist} strokeWidth={stroke} fill="none" />
-      <G rotation={-90} origin={`${size / 2}, ${size / 2}`}>
-        {parts.map((p, i) => {
-          const len = Math.max(0, (p.value / total) * circ - gap);
-          const el = <Circle key={i} cx={size / 2} cy={size / 2} r={r} stroke={p.color} strokeWidth={stroke} fill="none" strokeDasharray={`${len} ${circ}`} strokeDashoffset={-offset} />;
-          offset += (p.value / total) * circ;
-          return el;
-        })}
-      </G>
-    </Svg>
-  );
-}
-
-export function InsightsScreen() {
+export function InsightsScreen({ navigation }: any) {
   const s = useStore();
   const rs = useRupees();
-  const [span, setSpan] = useState<Span>('month');
+  const [kind, setKind] = useState<Kind>('month');
   const fy = fyStartYear(s.month + '-01');
-  const range: Range = span === 'month' ? { kind: 'month', month: s.month } : span === 'fy' ? { kind: 'fy', year: fy } : { kind: 'life' };
+  const range: Range = kind === 'month' ? { kind: 'month', month: s.month } : kind === 'fy' ? { kind: 'fy', year: fy } : { kind: 'life' };
   const tx = inRange(s.tx, range);
   const sum = summary(tx);
-  const label = span === 'month' ? monthName(s.month) : span === 'fy' ? fyLabel(fy) : 'all time';
+  const kept = sum.tin ? Math.round(((sum.tin - sum.tout) / sum.tin) * 1000) / 10 : 0;
 
+  const months = kind === 'fy' ? fyMonths(fy).filter((m) => s.months.includes(m)) : [...s.months].sort();
+  const series = monthSeries(s, months);
+
+  const today = monthKey(todayISO());
+  const upTo = s.month === today ? dayOf(todayISO()) : daysIn(s.month);
+  const cumul = dailyCumulative(s.tx, s.month).slice(0, upTo);
+  const plan = monthPlan(s, s.month);
+  const budget = plan.spendRows.reduce((x, r) => x + r.avail, 0);
+  const pace = cumul.map((_, i) => Math.round((budget * (i + 1)) / daysIn(s.month)));
+
+  const byAlloc = s.allocs.map((a, i) => ({ a, value: sum.byAlloc[a.id] ?? 0 })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value)
+    .map((x, i) => ({ ...x, color: SHADES[i % SHADES.length] }));
+  const unalloc = sum.tout - byAlloc.reduce((x, y) => x + y.value, 0);
   const cats = (Object.entries(sum.byCat) as [CatId, number][]).sort((a, b) => b[1] - a[1]);
-  const incomes = tx.filter((t) => t.dir === 'in').reduce<Record<string, number>>((m, t) => ((m[t.cat] = (m[t.cat] ?? 0) + t.amount), m), {});
-  const people = Object.entries(sum.byPerson).sort((a, b) => b[1].amount - a[1].amount);
-  const big = tx.filter((t) => t.dir === 'out').sort((a, b) => b.amount - a.amount || byDateDesc(a, b)).slice(0, 5);
-  const familyTotal = people.reduce((s2, [, p]) => s2 + p.amount, 0);
-  const kept = pct1(sum.left, sum.tin);
-  const months = new Set(tx.map((t) => t.date.slice(0, 7))).size || 1;
+  const catMax = Math.max(1, ...cats.map(([, v]) => v));
+  const people = Object.entries(sum.byPerson).sort((a, b) => b[1].amount - a[1].amount).slice(0, 5);
+  const top = tx.filter((t) => t.dir === 'out').sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const label = kind === 'month' ? monthLabel(s.month) : kind === 'fy' ? fyLabel(fy) : 'All time';
 
   return (
-    <Screen>
-      <TitleBar title="Insights" />
-      <Segmented items={[['month', 'Month'], ['fy', 'Fiscal year'], ['life', 'Lifetime']]} value={span} onChange={setSpan} />
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {navigation.canGoBack() && <IconBtn Icon={ChevronLeft} label="Back" onPress={() => navigation.goBack()} />}
+            <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.ink, letterSpacing: -0.5 }}>Insights</Text>
+          </View>
+          <MonthFilter onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
+        </View>
+        <UnderlineTabs value={kind} onChange={setKind} items={[['month', 'Month'], ['fy', 'Financial year'], ['life', 'All time']]} />
 
-      <View style={{ marginTop: 24 }}>
-        <T v="h1">Where it went</T>
-        <T v="caption" style={{ marginTop: 4 }}>Spending in {label}</T>
-      </View>
-
-      <Card style={{ marginTop: 16 }}>
-        {cats.length === 0 ? <T v="label">No spending recorded for {label}.</T> : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <Donut parts={cats.map(([c, v]) => ({ value: v, color: CATS[c].color }))} />
-              <View style={{ position: 'absolute', alignItems: 'center' }}>
-                <T v="caption">Spent</T>
-                <Text style={{ fontFamily: F.med, fontSize: 15, color: C.ink, fontVariant: ['tabular-nums'] }}>{compact(sum.tout, s.hidden)}</Text>
-              </View>
+        <Rise>
+          <Card style={{ marginTop: 16 }}>
+            <T v="caption">{label}</T>
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
+              <Stat label="Money in" value={rs(sum.tin)} tone="up" />
+              <Stat label="Money out" value={rs(sum.tout)} />
+              <Stat label="Kept" value={`${kept}%`} sub={`goal ${s.profile.goalPct}%`} tone={kept >= s.profile.goalPct ? 'up' : 'down'} />
             </View>
-            <View style={{ flex: 1, gap: 9 }}>
+          </Card>
+        </Rise>
+
+        {kind === 'month' ? (
+          cumul.some((v) => v > 0) && (
+            <>
+              <Section title="Spending pace" />
+              <Card>
+                <LineChart height={150} series={[{ name: 'Spent', values: cumul, color: C.navy, area: true }, ...(budget ? [{ name: 'Even pace', values: pace, color: '#9AA6C8', dashed: true }] : [])]}
+                  labels={cumul.map((_, i) => String(i + 1))} tipLabel={(i) => `By ${fmtDay(`${s.month}-${String(i + 1).padStart(2, '0')}`)}`} />
+                <View style={{ marginTop: 10 }}><Legend items={[{ label: 'Spent so far', color: C.navy }, ...(budget ? [{ label: `Even pace of ${compact(budget, s.hidden)}`, color: '#9AA6C8', dashed: true }] : [])]} /></View>
+              </Card>
+              <Section title="By week" />
+              <Card>
+                <BarChart height={120} data={weekly(tx).map((w) => ({ label: w.label, values: [w.value] }))} colors={[C.navy]} names={['Spent']} />
+              </Card>
+            </>
+          )
+        ) : (
+          <>
+            <Section title="Money in and out" />
+            <Card>
+              {series.length ? (
+                <>
+                  <BarChart height={140} data={series.map((x) => ({ label: monthShort(x.m), values: [x.tin, x.tout] }))} colors={[C.navy, '#B7C2E6']} names={['In', 'Out']} />
+                  <View style={{ marginTop: 10 }}><Legend items={[{ label: 'Money in', color: C.navy }, { label: 'Money out', color: '#B7C2E6' }]} /></View>
+                </>
+              ) : <T v="label">No months recorded in {label}.</T>}
+            </Card>
+            {series.length > 0 && (
+              <>
+                <Section title="Bank balance at month end" />
+                <Card>
+                  <LineChart height={140} series={[{ name: 'Banks', values: series.map((x) => x.bank), color: C.navy, area: true }, { name: 'Kept that month', values: series.map((x) => x.net), color: '#9AA6C8', dashed: true }]}
+                    labels={series.map((x) => monthShort(x.m))} tipLabel={(i) => monthLabel(series[i].m)} />
+                  <View style={{ marginTop: 10 }}><Legend items={[{ label: 'Bank balance', color: C.navy }, { label: 'Kept that month', color: '#9AA6C8', dashed: true }]} /></View>
+                </Card>
+              </>
+            )}
+          </>
+        )}
+
+        {byAlloc.length > 0 && (
+          <>
+            <Section title="By allocation" />
+            <Card>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                <Donut parts={[...byAlloc, { value: Math.max(0, unalloc), color: '#E1E5EE' }]} size={118} stroke={14}>
+                  <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>{compact(sum.tout, s.hidden)}</Text>
+                  <Text style={{ fontFamily: F.semi, fontSize: 10, color: C.ink3 }}>spent</Text>
+                </Donut>
+                <View style={{ flex: 1, gap: 8 }}>
+                  {byAlloc.slice(0, 5).map((x) => (
+                    <Pressable key={x.a.id} onPress={() => { tap(); navigation.navigate('Allocation', { id: x.a.id }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: x.color }} />
+                      <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 12.5, color: C.ink }} numberOfLines={1}>{x.a.name}</Text>
+                      <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.ink2 }}>{Math.round((x.value / Math.max(1, sum.tout)) * 100)}%</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </Card>
+          </>
+        )}
+
+        {cats.length > 0 && (
+          <>
+            <Section title="By category" />
+            <Card style={{ gap: 14 }}>
               {cats.map(([c, v]) => (
-                <View key={c} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: CATS[c].color }} />
-                  <T v="label" style={{ flex: 1, color: C.ink }} numberOfLines={1}>{CATS[c].name}</T>
-                  <T v="caption" style={{ color: C.ink2, fontVariant: ['tabular-nums'] }}>{pct1(v, sum.tout)}%</T>
+                <View key={c}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <T v="title">{CATS[c].name}</T>
+                    <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(v)}</Text>
+                  </View>
+                  <Bar pct={(v / catMax) * 100} color={C.navy} height={6} />
                 </View>
               ))}
-            </View>
-          </View>
+            </Card>
+          </>
         )}
-      </Card>
 
-      <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-        <Card style={{ flex: 1 }} pad={14}>
-          <T v="caption">Kept</T>
-          <Text style={{ fontFamily: F.bold, fontSize: 26, color: kept >= 20 ? C.up : kept < 0 ? C.down : C.ink, marginTop: 4 }}>{s.hidden ? '••' : kept}%</Text>
-          <Pill text={kept >= 20 ? 'On goal' : 'Below 20% goal'} tone={kept >= 20 ? 'up' : 'warn'} dir={kept >= 20 ? 'up' : 'down'} style={{ marginTop: 8 }} />
-        </Card>
-        <Card style={{ flex: 1 }} pad={14}>
-          <T v="caption">Avg spend / month</T>
-          <Text style={{ fontFamily: F.bold, fontSize: 24, color: C.ink, marginTop: 4, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{rs(Math.round(sum.tout / months))}</Text>
-          <T v="caption" style={{ marginTop: 10 }}>{months} {months === 1 ? 'month' : 'months'} of data</T>
-        </Card>
-      </View>
-
-      {Object.keys(sum.byAlloc).length > 0 && (
-        <>
-          <Section title="By allocation" />
-          <Card>
-            <View style={{ gap: 14 }}>
-              {Object.entries(sum.byAlloc).sort((a, b) => b[1] - a[1]).map(([id, v]) => {
-                const a = s.allocs.find((x) => x.id === id);
-                const col = a ? PALETTE[a.color] : null;
-                return (
-                  <View key={id}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: col?.solid ?? C.steel }} />
-                        <T v="title">{a?.name ?? 'Other'}</T>
-                      </View>
-                      <T v="num">{rs(v)}</T>
-                    </View>
-                    <Bar pct={(v / (sum.tout || 1)) * 100} color={col?.solid ?? C.steel} track={col?.soft ?? C.mist} height={10} />
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        </>
-      )}
-
-      <Section title="Money in" />
-      <Card>
-        <BigMoney value={sum.tin} size={30} decimals={false} />
-        <View style={{ marginTop: 14, gap: 14 }}>
-          {Object.entries(incomes).sort((a, b) => b[1] - a[1]).map(([c, v]) => (
-            <View key={c}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 }}>
-                <T v="label" style={{ color: C.ink }}>{CATS[c as CatId].name}</T>
-                <T v="num">{rs(v)}</T>
-              </View>
-              <Bar pct={(v / (sum.tin || 1)) * 100} color={c === 'salary' ? C.navy : C.up} height={8} />
-            </View>
-          ))}
-          {sum.tin === 0 && <T v="label">No income recorded for {label}.</T>}
-        </View>
-      </Card>
-
-      {people.length > 0 && (
-        <>
-          <Section title="To family" />
-          <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-            {people.map(([name, p], i) => (
-              <View key={name}>
-                {i > 0 && <Divider inset={52} />}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
-                  <Avatar name={name} />
-                  <View style={{ flex: 1 }}>
-                    <T v="title">{name}</T>
-                    <T v="caption" numberOfLines={1}>{p.note ?? ''}</T>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <T v="num">{rs(p.amount)}</T>
-                    <T v="caption">{pct1(p.amount, familyTotal)}%</T>
+        {top.length > 0 && (
+          <>
+            <Section title="Largest spends" action="All" onAction={() => navigation.navigate('Activity', { sort: 'high' })} />
+            <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+              {top.map((t, i) => (
+                <View key={t.id}>
+                  {i > 0 && <Divider />}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 }}>
+                    <Text style={{ width: 24, fontFamily: F.bold, fontSize: 13, color: C.ink3 }}>{i + 1}</Text>
+                    <View style={{ flex: 1 }}><T v="title" numberOfLines={1}>{t.title}</T><T v="caption">{fmtDay(t.date)}</T></View>
+                    <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(t.amount)}</Text>
                   </View>
                 </View>
-              </View>
-            ))}
-          </Card>
-        </>
-      )}
+              ))}
+            </Card>
+          </>
+        )}
 
-      {big.length > 0 && (
-        <>
-          <Section title="Biggest moves" />
-          <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-            {big.map((t, i) => (
-              <View key={t.id}>
-                {i > 0 && <Divider inset={52} />}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
-                  <View style={{ width: 40, alignItems: 'center' }}>
-                    <Text style={{ fontFamily: F.bold, fontSize: 20, color: C.steel }}>{i + 1}</Text>
+        {people.length > 0 && (
+          <>
+            <Section title="Where family money went" />
+            <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+              {people.map(([p, v], i) => (
+                <View key={p}>
+                  {i > 0 && <Divider inset={48} />}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+                    <Avatar name={p} size={36} />
+                    <View style={{ flex: 1 }}><T v="title">{p}</T>{v.note ? <T v="caption" numberOfLines={1}>{v.note}</T> : null}</View>
+                    <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(v.amount)}</Text>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <T v="title" numberOfLines={1}>{t.title}</T>
-                    <T v="caption">{fmtDay(t.date)} · {pct1(t.amount, sum.tout)}% of spend</T>
-                  </View>
-                  <IconCircle Icon={CAT_ICON[t.cat]} size={28} />
-                  <T v="num" style={{ minWidth: 76, textAlign: 'right' }}>{rs(t.amount)}</T>
                 </View>
-              </View>
-            ))}
-          </Card>
-        </>
-      )}
-    </Screen>
+              ))}
+            </Card>
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }

@@ -1,18 +1,18 @@
-import React, { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowLeftRight, Briefcase, CreditCard, Landmark, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
+  ArrowLeftRight, Briefcase, CalendarDays, CreditCard, Landmark, Lock, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { Allocation, BankCard, CardTheme, CatId, Tx } from '../types';
 import { CATS } from '../data/seed';
 import { C, F, PALETTE, shadow } from '../theme';
-import { compact, fmtDay, fyLabel, fyStartYear, monthKey, monthShort, todayISO } from '../lib/format';
+import { compact, fmtDay, fyLabel, monthKey, monthLabel, monthShort, todayISO } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { AllocRow } from '../lib/calc';
 import { useStore } from '../store';
-import { Avatar, Bar, IconCircle, T, tap, useRupees } from './kit';
+import { Avatar, Bar, Button, Chip, DropPill, IconCircle, Sheet, T, tap, useRupees } from './kit';
 
 export const CAT_ICON: Record<CatId, LucideIcon> = {
   family: Users, emi: CreditCard, utility: Zap, invest: TrendingUp, other: ShoppingBag,
@@ -57,37 +57,74 @@ export function TxRow({ t, onPress }: { t: Tx; onPress?: () => void }) {
   );
 }
 
-export function MonthStrip() {
-  const { tx, month, setMonth } = useStore();
-  const ref = useRef<ScrollViewInstance>(null);
-  const today = monthKey(todayISO());
-  const first = tx.reduce((m, t) => (t.date < m ? t.date : m), todayISO());
-  const months: string[] = [];
-  for (let mk = `${fyStartYear(first)}-04`; mk <= today; ) {
-    months.push(mk);
-    const [yy, mm] = mk.split('-').map(Number);
-    mk = mm === 12 ? `${yy + 1}-01` : `${yy}-${String(mm + 1).padStart(2, '0')}`;
-  }
-  const withData = new Set(tx.map((t) => monthKey(t.date)));
-  const idx = months.indexOf(month);
-  useEffect(() => { setTimeout(() => ref.current?.scrollTo({ x: Math.max(0, idx * 62 - 120), animated: false }), 0); }, []);
+// Month filter: a pill that opens a sheet with years and months. Only past and current months,
+// and only months with a record can be opened; the rest can be started from here.
+export function MonthFilter({ onStart, dark }: { onStart: (month: string) => void; dark?: boolean }) {
+  const { month } = useStore();
+  const [open, setOpen] = useState(false);
   return (
-    <View style={{ marginTop: 4 }}>
-      <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-        {months.map((m) => {
+    <>
+      <DropPill label={monthLabel(month)} Icon={CalendarDays} onPress={() => setOpen(true)} dark={dark} />
+      <MonthSheet visible={open} onClose={() => setOpen(false)} onStart={(m) => { setOpen(false); onStart(m); }} />
+    </>
+  );
+}
+
+export function MonthSheet({ visible, onClose, onStart }: { visible: boolean; onClose: () => void; onStart: (month: string) => void }) {
+  const { months, month, setMonth, tx } = useStore();
+  const today = monthKey(todayISO());
+  const firstYear = Math.min(+today.slice(0, 4), ...months.map((m) => +m.slice(0, 4)));
+  const years: number[] = [];
+  for (let y = +today.slice(0, 4); y >= firstYear - 1; y--) years.push(y);
+  const [year, setYear] = useState(+month.slice(0, 4));
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => { if (visible) { setYear(+month.slice(0, 4)); setPending(null); } }, [visible]);
+  const count = (m: string) => tx.filter((t) => t.date.startsWith(m)).length;
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Choose month" sub="Months with a record, newest first. Future months are locked."
+      footer={pending ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button title="Cancel" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setPending(null)} />
+          <Button title={`Start ${monthShort(pending)} ${pending.slice(0, 4)}`} size="md" Icon={Plus} style={{ flex: 1.4 }} onPress={() => onStart(pending)} />
+        </View>
+      ) : undefined}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {years.map((y) => <Chip key={y} label={String(y)} on={y === year} onPress={() => { setYear(y); setPending(null); }} />)}
+      </ScrollView>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 16, marginHorizontal: -4 }}>
+        {Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).map((m) => {
+          const future = m > today;
+          const has = months.includes(m);
           const on = m === month;
+          const n = count(m);
+          const isPending = pending === m;
           return (
-            <Pressable key={m} onPress={() => { tap(); setMonth(m); }} accessibilityRole="button" accessibilityState={{ selected: on }}
-              style={({ pressed }) => ({ height: 38, paddingHorizontal: 16, borderRadius: 19, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,
-                backgroundColor: on ? C.ink : C.surface, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-              <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: on ? '#fff' : C.ink }}>{monthShort(m)}</Text>
-              {withData.has(m) && <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: on ? '#7FE0B0' : C.up }} />}
-            </Pressable>
+            <View key={m} style={{ width: '25%', padding: 4 }}>
+              <Pressable disabled={future} accessibilityRole="button" accessibilityState={{ selected: on, disabled: future }}
+                accessibilityLabel={`${monthLabel(m)}${has ? '' : future ? ', locked' : ', no record yet'}`}
+                onPress={() => { tap(); if (has) { setMonth(m); onClose(); } else setPending(m); }}
+                style={({ pressed }) => ({
+                  height: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: on ? C.navy : has ? C.mist : C.surface,
+                  borderWidth: has || on ? 0 : 1.5, borderStyle: has ? 'solid' : 'dashed', borderColor: isPending ? C.navy : '#D6DBE6',
+                  opacity: future ? 0.35 : 1, transform: [{ scale: pressed ? 0.95 : 1 }],
+                })}>
+                <Text style={{ fontFamily: F.bold, fontSize: 14, color: on ? '#fff' : has ? C.ink : C.ink2 }}>{monthShort(m)}</Text>
+                {has ? (
+                  <Text style={{ fontFamily: F.semi, fontSize: 10.5, color: on ? 'rgba(255,255,255,0.7)' : C.ink3, marginTop: 2 }}>{n} {n === 1 ? 'entry' : 'entries'}</Text>
+                ) : future ? (
+                  <Lock size={11} color={C.ink3} style={{ marginTop: 3 }} />
+                ) : (
+                  <Plus size={13} color={isPending ? C.navy : C.ink3} strokeWidth={2.6} style={{ marginTop: 2 }} />
+                )}
+              </Pressable>
+            </View>
           );
         })}
-      </ScrollView>
-      <T v="caption" style={{ marginTop: 8 }}>{fyLabel(fyStartYear(month + '-01'))}</T>
-    </View>
+      </View>
+      <T v="caption" style={{ marginTop: 10 }}>{fyLabel(year)} runs April {year} to March {year + 1}. Tap a dashed month to start a record for it.</T>
+    </Sheet>
   );
 }
 
@@ -144,28 +181,40 @@ export function NewAllocCard({ onPress, width = 172 }: { onPress: () => void; wi
   );
 }
 
-/* Compact list row for an allocation. */
-export function AllocListRow({ r, onPress }: { r: AllocRow; onPress?: () => void }) {
+/* Compact row for an allocation, used inside a card with dividers. */
+export function AllocItem({ r, onPress }: { r: AllocRow; onPress?: () => void }) {
   const rs = useRupees();
   const p = PALETTE[r.a.color];
-  const over = r.left < 0;
+  const isPot = r.a.kind !== 'spend';
+  const over = !isPot && r.left < 0;
+  const sub = isPot
+    ? `${r.planned ? `+${rs(r.planned)} this month` : 'Nothing added this month'}${r.carry ? ` · ${rs(r.carry)} before` : ''}`
+    : `${rs(r.spent)} of ${rs(r.avail)}${r.carry ? ` · ${r.carry > 0 ? '+' : ''}${rs(r.carry)} carried` : ''}`;
   return (
-    <Pressable onPress={() => { tap(); onPress?.(); }} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-      <View style={[{ backgroundColor: C.surface, borderRadius: 22, padding: 16 }, shadow]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <AllocIcon a={r.a} size={44} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T v="title" numberOfLines={1}>{r.a.name}</T>
-            <T v="caption" style={{ marginTop: 2 }}>{rs(r.spent)} spent of {rs(r.planned)}</T>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ fontFamily: F.bold, fontSize: 17, color: over ? C.down : C.ink, fontVariant: ['tabular-nums'] }}>{over ? '−' + rs(-r.left) : rs(r.left)}</Text>
-            <T v="caption" style={{ color: over ? C.down : C.ink3 }}>{over ? 'over' : 'left'}</T>
-          </View>
+    <Pressable onPress={() => { tap(); onPress?.(); }} accessibilityRole="button" accessibilityLabel={r.a.name}
+      style={({ pressed }) => ({ paddingVertical: 12, opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <AllocIcon a={r.a} size={38} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T v="title" numberOfLines={1}>{r.a.name}</T>
+          <T v="caption" numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T>
         </View>
-        <View style={{ marginTop: 14 }}><Bar pct={r.pct} color={over ? C.down : p.solid} track={p.soft} height={8} /></View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 15, color: over ? C.down : C.ink, fontVariant: ['tabular-nums'] }}>{over ? '−' + rs(-r.left) : rs(r.left)}</Text>
+          <T v="caption" style={{ color: over ? C.down : C.ink3 }}>{isPot ? 'balance' : over ? 'over' : 'left'}</T>
+        </View>
       </View>
+      {!isPot && <View style={{ marginTop: 10, marginLeft: 50 }}><Bar pct={r.pct} color={over ? C.down : p.solid} track={C.mist} height={5} /></View>}
     </Pressable>
+  );
+}
+
+/* Card-style row for an allocation (Allocations tab). */
+export function AllocListRow({ r, onPress }: { r: AllocRow; onPress?: () => void }) {
+  return (
+    <View style={[{ backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 2 }, shadow]}>
+      <AllocItem r={r} onPress={onPress} />
+    </View>
   );
 }
 
@@ -180,6 +229,7 @@ export function cardColors(t: CardTheme): [string, string, boolean] {
 
 export const CARD_H = 206;
 export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; height?: number; compactView?: boolean }) {
+  const { profile } = useStore();
   const [a, b, dark] = cardColors(c.theme);
   const fg = dark ? '#fff' : C.ink;
   const dim = dark ? 'rgba(255,255,255,0.66)' : C.ink2;
@@ -208,7 +258,7 @@ export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; hei
               <View style={{ flexDirection: 'row', gap: 18 }}>
                 <View>
                   <Text style={{ fontFamily: F.semi, fontSize: 9, color: dim, letterSpacing: 0.8 }}>CARD HOLDER</Text>
-                  <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: fg, marginTop: 2 }} numberOfLines={1}>{(c.holder || 'Ashwin Sevak').toUpperCase()}</Text>
+                  <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: fg, marginTop: 2 }} numberOfLines={1}>{(c.holder || profile.name || 'Card holder').toUpperCase()}</Text>
                 </View>
                 <View>
                   <Text style={{ fontFamily: F.semi, fontSize: 9, color: dim, letterSpacing: 0.8 }}>EXPIRES</Text>

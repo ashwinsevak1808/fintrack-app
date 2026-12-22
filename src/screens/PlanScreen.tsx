@@ -3,11 +3,11 @@ import { Pressable, Text, View } from 'react-native';
 import { ArrowRight, CalendarCheck, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { C, F, PALETTE, shadow } from '../theme';
 import { monthPlan, potBalance } from '../lib/calc';
-import { monthKey, monthName, todayISO } from '../lib/format';
+import { addMonths, monthKey, monthName, todayISO } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
 import { Button, Card, IconBtn, Pill, Rise, Screen, Section, SplitBar, T, TitleBar, tap, useRupees } from '../ui/kit';
-import { AllocListRow, KIND_LABEL, MonthStrip } from '../ui/parts';
+import { AllocListRow, KIND_LABEL, MonthFilter } from '../ui/parts';
 
 export function PlanScreen({ navigation }: any) {
   const s = useStore();
@@ -21,7 +21,7 @@ export function PlanScreen({ navigation }: any) {
   return (
     <Screen>
       <TitleBar title="Allocations" sub="Your money plan" right={<IconBtn Icon={Plus} label="New allocation" onPress={() => navigation.navigate('EditAlloc')} />} />
-      <MonthStrip />
+      <MonthFilter onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
 
       <Rise>
         <Card style={{ marginTop: 14 }} pad={18}>
@@ -40,13 +40,13 @@ export function PlanScreen({ navigation }: any) {
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <Button title="Plan month" size="md" Icon={SlidersHorizontal} style={{ flex: 1 }} onPress={() => navigation.navigate('PlanMonth', { month: s.month })} />
-            {past && plan.income > 0 && (
-              <Button title={plan.closed ? 'Closed' : 'Close month'} size="md" kind="outline" Icon={CalendarCheck} style={{ flex: 1 }}
-                onPress={() => navigation.navigate('CloseMonth', { month: s.month })} />
+            {past && !s.months.includes(addMonths(s.month, 1)) && (
+              <Button title={`Start ${monthName(addMonths(s.month, 1))}`} size="md" kind="outline" Icon={CalendarCheck} style={{ flex: 1 }}
+                onPress={() => navigation.navigate('StartMonth', { month: addMonths(s.month, 1) })} />
             )}
           </View>
           {plan.closed && <T v="caption" style={{ marginTop: 10, color: C.up }}>{monthName(s.month)} is closed. {rs(swept)} moved to savings and investments.</T>}
-          {!plan.closed && past && leftover > 0 && <T v="caption" style={{ marginTop: 10 }}>{rs(leftover)} is still sitting in spending allocations.</T>}
+          {!plan.closed && past && leftover > 0 && <T v="caption" style={{ marginTop: 10 }}>{rs(leftover)} left in spending allocations carries into next month unless you move it.</T>}
         </Card>
       </Rise>
 
@@ -62,7 +62,7 @@ export function PlanScreen({ navigation }: any) {
                 <Icon size={19} color="#fff" strokeWidth={2.2} />
               </View>
               <Text style={{ fontFamily: F.semi, fontSize: 13, color: p.b, marginTop: 12 }}>{a.name}</Text>
-              <Text style={{ fontFamily: F.bold, fontSize: 20, color: C.ink, letterSpacing: -0.4, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>{rs(potBalance(s, a))}</Text>
+              <Text style={{ fontFamily: F.bold, fontSize: 20, color: C.ink, letterSpacing: -0.4, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>{rs(potBalance(s, a, s.month))}</Text>
               <T v="caption" style={{ color: p.b, opacity: 0.8 }}>{KIND_LABEL[a.kind]} balance</T>
             </Pressable>
           );

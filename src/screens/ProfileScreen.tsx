@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { EyeOff, Fingerprint, KeyRound, Lock, LogOut, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, TrendingUp, Wallet } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
-import { uid } from '../lib/format';
-import { PIN_KEY, biometricCheck, biometricReady, secureDel, secureGet, vaultKey } from '../lib/secure';
+import { ageFrom, fmtDay, initials, uid } from '../lib/format';
+import { LockScreen } from './LockScreen';
+import { PIN_KEY, biometricCheck, biometricReady, secureGet, vaultKey } from '../lib/secure';
 import { useLock } from '../lock';
 import { useStore } from '../store';
 import { Button, Card, Chip, Divider, Field, IconCircle, Row, Screen, Section, Sheet, T, Header, Toggle } from '../ui/kit';
@@ -24,9 +26,11 @@ export function ProfileScreen({ navigation }: any) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [pinErr, setPinErr] = useState('');
-  const [confirm, setConfirm] = useState<'reset' | 'pin' | null>(null);
+  const [confirm, setConfirm] = useState<'reset' | null>(null);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => { biometricReady().then(setBioOk); }, []);
+  const age = ageFrom(s.profile.dob);
 
   const openItem = async (v: VaultItem) => {
     setView(v); setRevealed(null); setPin(''); setPinErr('');
@@ -46,45 +50,75 @@ export function ProfileScreen({ navigation }: any) {
   return (
     <Screen>
       <Header title="Profile" onBack={() => navigation.goBack()} />
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: F.med, fontSize: 17, color: '#fff' }}>AS</Text>
+      <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 22, padding: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>{initials(s.profile.name)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff', letterSpacing: -0.3 }} numberOfLines={1}>{s.profile.name || 'Your name'}</Text>
+            <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: 2 }} numberOfLines={1}>
+              {[age !== null ? `${age} yrs` : '', s.profile.occupation, s.profile.city].filter(Boolean).join(' · ') || 'Add your details'}
+            </Text>
+          </View>
+          <Pressable accessibilityLabel="Edit profile" onPress={() => navigation.navigate('EditProfile')}
+            style={({ pressed }) => ({ height: 32, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.8 : 1 })}>
+            <Pencil size={13} color={C.navy} strokeWidth={2.4} />
+            <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>Edit</Text>
+          </Pressable>
         </View>
-        <View style={{ flex: 1 }}>
-          <T v="h2">Ashwin Sevak</T>
-          <T v="caption">{s.tx.length} entries · stored only on this phone</T>
+        <View style={{ flexDirection: 'row', marginTop: 14, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingVertical: 10 }}>
+          {[['Entries', String(s.tx.length)], ['Months', String(s.months.length)], ['Since', s.months[0] ? fmtDay(s.months[0] + '-01').split(' ')[1] + ' ' + s.months[0].slice(0, 4) : '—']].map(([l, v], i) => (
+            <View key={l} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{l}</Text>
+              <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 2 }}>{v}</Text>
+            </View>
+          ))}
         </View>
+      </LinearGradient>
+
+      <Section title="Money" />
+      <Card pad={0} style={{ paddingHorizontal: 16 }}>
+        <Row left={<IconCircle Icon={TrendingUp} size={36} square />} title="Investments" sub="Funds, stocks, FDs, PPF, EPF" chevron onPress={() => navigation.navigate('Investments')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={HandCoins} size={36} square />} title="Lending" sub="Who owes you, who you owe" chevron onPress={() => navigation.navigate('Lending')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={Wallet} size={36} square />} title="Banks, cards & UPI" sub={`${s.accounts.filter((a) => !a.archived).length} accounts · ${s.cards.length} cards · ${s.ids.length} IDs`} chevron onPress={() => navigation.navigate('Wallet')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily log, month start and end, salary day" chevron onPress={() => navigation.navigate('Notifications')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Excel, PDF and SMS (next build)" chevron onPress={() => navigation.navigate('Import')} />
       </Card>
 
       <Section title="Vault" action="Add" onAction={() => setAdding(true)} />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
         {s.vault.length === 0 ? (
-          <Row left={<IconCircle Icon={KeyRound} />} title="Keep logins safe" sub="EPFO, net banking, demat. Locked behind your fingerprint." right={<Plus size={18} color={C.navy} />} onPress={() => setAdding(true)} />
+          <Row left={<IconCircle Icon={KeyRound} size={36} square />} title="Keep logins safe" sub="EPFO, net banking, demat. Locked behind your fingerprint." right={<Plus size={18} color={C.navy} />} onPress={() => setAdding(true)} />
         ) : s.vault.map((v, i) => (
           <View key={v.id}>
-            {i > 0 && <Divider inset={52} />}
-            <Row left={<IconCircle Icon={KeyRound} />} title={v.label} sub={`${v.kind}${v.username ? ' · ' + v.username : ''}`} right={<Lock size={15} color={C.ink3} />} onPress={() => openItem(v)} />
+            {i > 0 && <Divider inset={48} />}
+            <Row left={<IconCircle Icon={KeyRound} size={36} square />} title={v.label} sub={`${v.kind}${v.username ? ' · ' + v.username : ''}`} right={<Lock size={15} color={C.ink3} />} onPress={() => openItem(v)} />
           </View>
         ))}
       </Card>
 
       <Section title="Security" />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
-        <Row left={<IconCircle Icon={Fingerprint} />} title="Unlock with fingerprint" sub={bioOk ? 'Asks every time the app opens' : 'No fingerprint set up on this phone'}
+        <Row left={<IconCircle Icon={Fingerprint} size={36} square />} title="Unlock with fingerprint" sub={bioOk ? 'Asks every time the app opens' : 'No fingerprint set up on this phone'}
           right={<Toggle label="Unlock with fingerprint" value={s.bio && bioOk} onChange={s.setBio} />} />
-        <Divider inset={52} />
-        <Row left={<IconCircle Icon={EyeOff} />} title="Hide amounts" sub="Masks every ₹ figure on screen" right={<Toggle label="Hide amounts" value={s.hidden} onChange={() => s.toggleHidden()} />} />
-        <Divider inset={52} />
-        <Row left={<IconCircle Icon={ShieldCheck} />} title="Change PIN" chevron onPress={() => setConfirm('pin')} />
-        <Divider inset={52} />
-        <Row left={<IconCircle Icon={LogOut} />} title="Lock now" chevron onPress={lock} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={EyeOff} size={36} square />} title="Hide amounts" sub="Masks every ₹ figure on screen" right={<Toggle label="Hide amounts" value={s.hidden} onChange={() => s.toggleHidden()} />} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={ShieldCheck} size={36} square />} title="Change PIN" chevron onPress={() => setChanging(true)} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={LogOut} size={36} square />} title="Lock now" chevron onPress={lock} />
       </Card>
 
       <Section title="Data" />
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
-        <Row left={<IconCircle Icon={RotateCcw} bg={C.downBg} color={C.down} />} title="Reset to April sheet" sub="Removes entries and loans you added" chevron onPress={() => setConfirm('reset')} />
+        <Row left={<IconCircle Icon={RotateCcw} size={36} square bg={C.downBg} color={C.down} />} title="Reset to April sheet" sub="Removes entries and loans you added" chevron onPress={() => setConfirm('reset')} />
       </Card>
-      <T v="caption" style={{ textAlign: 'center', marginTop: 20 }}>FinTrack 1.0 · local only</T>
+      <T v="caption" style={{ textAlign: 'center', marginTop: 20 }}>FinTrack 1.1 · everything stays on this phone</T>
 
       <Sheet visible={adding} onClose={() => setAdding(false)}>
         <T v="h2">Add to vault</T>
@@ -123,21 +157,16 @@ export function ProfileScreen({ navigation }: any) {
         )}
       </Sheet>
 
-      <Sheet visible={!!confirm} onClose={() => setConfirm(null)}>
-        <T v="h2">{confirm === 'reset' ? 'Reset to the April sheet?' : 'Set a new PIN?'}</T>
-        <T v="label" style={{ marginTop: 6 }}>
-          {confirm === 'reset' ? 'Entries and loans you added will be removed. Cards and vault stay.' : 'The app locks and asks you to create a new 4-digit PIN.'}
-        </T>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-          <Button title="Cancel" kind="outline" style={{ flex: 1 }} onPress={() => setConfirm(null)} />
-          <Button title={confirm === 'reset' ? 'Reset' : 'Continue'} style={{ flex: 1 }} onPress={async () => {
-            const c = confirm;
-            setConfirm(null);
-            if (c === 'reset') s.resetToSheet();
-            else { await secureDel(PIN_KEY); lock(); }
-          }} />
+      <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title="Reset to the April sheet?" sub="Entries, loans, months and investments you added are removed. Cards, IDs, profile and vault stay.">
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button title="Cancel" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setConfirm(null)} />
+          <Button title="Reset" size="md" color={C.down} style={{ flex: 1 }} onPress={() => { setConfirm(null); s.resetToSheet(); }} />
         </View>
       </Sheet>
+
+      <Modal visible={changing} animationType="slide" onRequestClose={() => setChanging(false)}>
+        <LockScreen change onUnlock={() => setChanging(false)} onCancel={() => setChanging(false)} />
+      </Modal>
     </Screen>
   );
 }

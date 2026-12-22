@@ -2,7 +2,7 @@
   "expo": {
     "name": "FinTrack",
     "slug": "fintrack",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,8 +14,16 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT"],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"],
+      "permissions": [
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.ashwin.fintrack"
     },
@@ -23,9 +31,22 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      ["expo-local-authentication", { "faceIDPermission": false }],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#1F2D66",
+          "defaultChannel": "reminders",
+          "icon": "./assets/notification-icon.png"
+        }
+      ]
     ]
   }
 }

@@ -8,7 +8,7 @@ import { monthKey, todayISO, uid } from '../lib/format';
 import { ICONS, ICON_KEYS } from '../lib/icons';
 import { useStore } from '../store';
 import { Button, Field, Header, Segmented, Sheet, T, tap } from '../ui/kit';
-import { AllocCard } from '../ui/parts';
+import { AllocListRow } from '../ui/parts';
 
 export function EditAllocScreen({ navigation, route }: any) {
   const s = useStore();
@@ -25,7 +25,7 @@ export function EditAllocScreen({ navigation, route }: any) {
     id: existing?.id ?? uid(), name: name.trim() || 'New allocation', icon, color, kind, monthly,
     since: existing?.since ?? monthKey(todayISO()),
   };
-  const preview = { a: draft, planned: monthly, spent: 0, left: monthly, pct: 0, swept: 0 };
+  const preview = { a: draft, carry: 0, planned: monthly, sweptIn: 0, avail: monthly, spent: 0, left: monthly, pct: 0, swept: 0 };
 
   const save = () => {
     if (!name.trim()) return;
@@ -39,9 +39,7 @@ export function EditAllocScreen({ navigation, route }: any) {
         <Header title={existing ? 'Edit allocation' : 'New allocation'} onBack={() => navigation.goBack()} close />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 18 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: 'center', paddingVertical: 6 }}>
-          <AllocCard r={preview} width={210} />
-        </View>
+        <AllocListRow r={preview} />
 
         <Field label="Name" value={name} onChangeText={setName} placeholder="Business, Learning, Travel…" maxLength={28} />
 

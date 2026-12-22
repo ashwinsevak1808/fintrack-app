@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Allocation, BankCard, Loan, Sweep, Tx, VaultItem } from './types';
-import { SEED_ALLOCS, SEED_CARDS, SEED_PLANS, SEED_TX } from './data/seed';
+import { Allocation, BankAccount, BankCard, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem } from './types';
+import {
+  DEFAULT_NOTIF, DEFAULT_PROFILE, SEED_ACCOUNTS, SEED_ALLOCS, SEED_CARDS, SEED_INVEST, SEED_MONTHS, SEED_PLANS, SEED_TX,
+} from './data/seed';
 import { monthKey, todayISO, uid } from './lib/format';
 import { secureDel, secureSet, vaultKey } from './lib/secure';
 
@@ -17,13 +19,22 @@ interface Data {
   plans: Record<string, Record<string, number>>;
   sweeps: Sweep[];
   closed: string[];
+  months: string[];                                   // months you started a record for
+  accounts: BankAccount[];
+  openings: Record<string, Record<string, number>>;   // month -> account -> opening you set by hand
+  ids: PayId[];
+  investments: Investment[];
+  profile: Profile;
+  notif: NotifSettings;
+  recent: string[];                                   // recent searches
   bio: boolean;
   dismissed: string[];
 }
 
 const SEED: Data = {
   tx: SEED_TX, loans: [], cards: SEED_CARDS, vault: [], allocs: SEED_ALLOCS, plans: SEED_PLANS,
-  sweeps: [], closed: [], bio: true, dismissed: [],
+  sweeps: [], closed: [], months: SEED_MONTHS, accounts: SEED_ACCOUNTS, openings: {}, ids: [], investments: SEED_INVEST,
+  profile: DEFAULT_PROFILE, notif: DEFAULT_NOTIF, recent: [], bio: true, dismissed: [],
 };
 
 // Version 1 had fixed buckets. Map them onto the matching allocations and keep everything else.
@@ -37,6 +48,22 @@ function migrateV1(raw: any): Data {
   return { ...SEED, tx, cards, loans: raw.loans ?? [], vault: raw.vault ?? [], bio: raw.bio ?? true, dismissed: raw.dismissed ?? [] };
 }
 
+// Older saves have no month records: treat every month that has entries or a plan as started.
+function fill(saved: any): Data {
+  const d: Data = { ...SEED, ...saved, profile: { ...DEFAULT_PROFILE, ...saved.profile }, notif: { ...DEFAULT_NOTIF, ...saved.notif } };
+  if (!saved.months) d.months = [...new Set([...d.tx.map((t) => monthKey(t.date)), ...Object.keys(d.plans)])].sort();
+  return d;
+}
+
+const latest = (months: string[]) => [...months].sort().pop() ?? monthKey(todayISO());
+
+export interface StartPlan {
+  month: string;                                    // the month being started
+  from: string | null;                              // the record it carries from
+  moves: { from: string; to: string; amount: number }[]; // leftovers moved at the end of `from`
+  openings: Record<string, number>;                 // only accounts whose balance you corrected
+}
+
 interface Store extends Data {
   ready: boolean;
   hidden: boolean;
@@ -44,6 +71,7 @@ interface Store extends Data {
   setMonth: (m: string) => void;
   toggleHidden: () => void;
   addTx: (t: Tx) => void;
+  updateTx: (t: Tx) => void;
   removeTx: (id: string) => void;
   addLoan: (l: Loan) => void;
   updateLoan: (id: string, patch: Partial<Loan>) => void;
@@ -55,6 +83,19 @@ interface Store extends Data {
   setPlan: (month: string, plan: Record<string, number>) => void;
   closeMonth: (month: string, moves: { from: string; to: string; amount: number }[]) => void;
   reopenMonth: (month: string) => void;
+  startMonth: (p: StartPlan) => void;
+  addRecord: (month: string) => void;
+  saveAccount: (a: BankAccount) => void;
+  archiveAccount: (id: string) => void;
+  setOpening: (month: string, accId: string, amount: number | null) => void;
+  saveId: (p: PayId) => void;
+  removeId: (id: string) => void;
+  saveInvest: (i: Investment) => void;
+  removeInvest: (id: string) => void;
+  setProfile: (p: Profile) => void;
+  setNotif: (n: NotifSettings) => void;
+  pushRecent: (q: string) => void;
+  clearRecent: () => void;
   addVault: (item: VaultItem, secret: string) => Promise<void>;
   removeVault: (id: string) => Promise<void>;
   setBio: (on: boolean) => void;
@@ -64,27 +105,28 @@ interface Store extends Data {
 
 const Ctx = createContext<Store | null>(null);
 
-const latestMonth = (tx: Tx[]) => tx.reduce((m, t) => (monthKey(t.date) > m ? monthKey(t.date) : m), '0000-00');
+const upsert = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>(SEED);
   const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [month, setMonth] = useState(latestMonth(SEED_TX));
+  const [month, setMonth] = useState(latest(SEED_MONTHS));
 
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(KEY);
-        let saved: Data | null = raw ? { ...SEED, ...JSON.parse(raw) } : null;
+        let saved: Data | null = raw ? fill(JSON.parse(raw)) : null;
         if (!saved) {
           const old = await AsyncStorage.getItem(OLD_KEY);
           if (old) {
-            saved = migrateV1(JSON.parse(old));
+            saved = fill(migrateV1(JSON.parse(old)));
             await AsyncStorage.setItem(KEY, JSON.stringify(saved));
           }
         }
-        if (saved) { setData(saved); setMonth(latestMonth(saved.tx)); }
+        if (saved) { setData(saved); setMonth(latest(saved.months)); }
       } catch {}
       setReady(true);
     })();
@@ -98,6 +140,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // Adding an entry dated in a month with no record starts that record, so it shows up in the filter.
+  const withRecord = (d: Data, date: string) => {
+    const m = monthKey(date);
+    return d.months.includes(m) ? d.months : [...d.months, m].sort();
+  };
+
   const value = useMemo<Store>(() => ({
     ...data,
     ready,
@@ -105,14 +153,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     month,
     setMonth,
     toggleHidden: () => setHidden((h) => !h),
-    addTx: (t) => update((d) => ({ ...d, tx: [...d.tx, t] })),
+    addTx: (t) => update((d) => ({ ...d, tx: [...d.tx, t], months: withRecord(d, t.date) })),
+    updateTx: (t) => update((d) => ({ ...d, tx: d.tx.map((x) => (x.id === t.id ? t : x)), months: withRecord(d, t.date) })),
     removeTx: (id) => update((d) => ({ ...d, tx: d.tx.filter((t) => t.id !== id) })),
     addLoan: (l) => update((d) => ({ ...d, loans: [...d.loans, l] })),
     updateLoan: (id, patch) => update((d) => ({ ...d, loans: d.loans.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
     removeLoan: (id) => update((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== id) })),
-    saveCard: (c) => update((d) => ({ ...d, cards: d.cards.some((x) => x.id === c.id) ? d.cards.map((x) => (x.id === c.id ? c : x)) : [...d.cards, c] })),
+    saveCard: (c) => update((d) => ({ ...d, cards: upsert(d.cards, c) })),
     removeCard: (id) => update((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) })),
-    saveAlloc: (a) => update((d) => ({ ...d, allocs: d.allocs.some((x) => x.id === a.id) ? d.allocs.map((x) => (x.id === a.id ? a : x)) : [...d.allocs, a] })),
+    saveAlloc: (a) => update((d) => ({ ...d, allocs: upsert(d.allocs, a) })),
     archiveAlloc: (id) => update((d) => ({ ...d, allocs: d.allocs.map((a) => (a.id === id ? { ...a, archived: monthKey(todayISO()) } : a)) })),
     setPlan: (m, plan) => update((d) => ({ ...d, plans: { ...d.plans, [m]: plan } })),
     closeMonth: (m, moves) => update((d) => ({
@@ -121,6 +170,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       closed: [...d.closed.filter((c) => c !== m), m],
     })),
     reopenMonth: (m) => update((d) => ({ ...d, sweeps: d.sweeps.filter((s) => s.month !== m), closed: d.closed.filter((c) => c !== m) })),
+    startMonth: (p) => {
+      update((d) => {
+        let next = { ...d, months: d.months.includes(p.month) ? d.months : [...d.months, p.month].sort() };
+        if (p.from) {
+          const moves = p.moves.filter((x) => x.amount > 0 && x.to);
+          next = {
+            ...next,
+            sweeps: [...next.sweeps.filter((s) => s.month !== p.from), ...moves.map((x) => ({ id: uid(), month: p.from!, ...x }))],
+            closed: [...next.closed.filter((c) => c !== p.from), p.from],
+          };
+        }
+        if (Object.keys(p.openings).length) next = { ...next, openings: { ...next.openings, [p.month]: { ...next.openings[p.month], ...p.openings } } };
+        return next;
+      });
+      setMonth(p.month);
+    },
+    addRecord: (m) => { update((d) => ({ ...d, months: d.months.includes(m) ? d.months : [...d.months, m].sort() })); setMonth(m); },
+    saveAccount: (a) => update((d) => ({ ...d, accounts: upsert(d.accounts, a) })),
+    archiveAccount: (id) => update((d) => ({ ...d, accounts: d.accounts.map((a) => (a.id === id ? { ...a, archived: true } : a)) })),
+    setOpening: (m, accId, amount) => update((d) => {
+      const row = { ...d.openings[m] };
+      if (amount === null) delete row[accId]; else row[accId] = amount;
+      return { ...d, openings: { ...d.openings, [m]: row } };
+    }),
+    saveId: (p) => update((d) => ({ ...d, ids: upsert(d.ids, p) })),
+    removeId: (id) => update((d) => ({ ...d, ids: d.ids.filter((x) => x.id !== id) })),
+    saveInvest: (i) => update((d) => ({ ...d, investments: upsert(d.investments, i) })),
+    removeInvest: (id) => update((d) => ({ ...d, investments: d.investments.filter((x) => x.id !== id) })),
+    setProfile: (p) => update((d) => ({ ...d, profile: p })),
+    setNotif: (n) => update((d) => ({ ...d, notif: n })),
+    pushRecent: (q) => update((d) => ({ ...d, recent: [q, ...d.recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 6) })),
+    clearRecent: () => update((d) => ({ ...d, recent: [] })),
     addVault: async (item, secret) => {
       await secureSet(vaultKey(item.id), secret);
       update((d) => ({ ...d, vault: [...d.vault, item] }));
@@ -132,8 +213,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setBio: (on) => update((d) => ({ ...d, bio: on })),
     dismiss: (key) => update((d) => ({ ...d, dismissed: [...d.dismissed, key] })),
     resetToSheet: () => {
-      update((d) => ({ ...d, tx: SEED_TX, loans: [], allocs: SEED_ALLOCS, plans: SEED_PLANS, sweeps: [], closed: [], dismissed: [] }));
-      setMonth(latestMonth(SEED_TX));
+      update((d) => ({
+        ...d, tx: SEED_TX, loans: [], allocs: SEED_ALLOCS, plans: SEED_PLANS, sweeps: [], closed: [], dismissed: [],
+        months: SEED_MONTHS, accounts: SEED_ACCOUNTS, openings: {}, investments: SEED_INVEST,
+      }));
+      setMonth(latest(SEED_MONTHS));
     },
   }), [data, ready, hidden, month, update]);
 

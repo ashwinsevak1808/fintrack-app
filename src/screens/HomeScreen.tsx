@@ -1,156 +1,274 @@
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowDownLeft, ArrowRight, CalendarCheck, Eye, EyeOff, FileUp, HandCoins, Minus, Search } from 'lucide-react-native';
+import {
+  ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, Bell, CalendarPlus, ChartLine, Eye, EyeOff, HandCoins, Landmark, Minus, Receipt, Search, TrendingUp,
+} from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { C, F, PALETTE, shadow } from '../theme';
-import { byDateDesc, inRange, monthPlan, weekly } from '../lib/calc';
-import { compact, greeting, monthKey, monthName, todayISO } from '../lib/format';
+import { C, F, shadow } from '../theme';
+import {
+  accountMonth, byDateDesc, dailyBalance, dailyCumulative, inRange, investTotals, lendingTotals, monthPlan, netWorth,
+} from '../lib/calc';
+import { addMonths, compact, daysIn, dayOf, firstName, fmtDay, greeting, initials, monthKey, monthLabel, monthName, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { BigMoney, Button, Card, Divider, IconBtn, Rise, Screen, Section, SplitBar, T, tap, useRupees } from '../ui/kit';
-import { AllocCard, MonthStrip, NewAllocCard, TxRow, WeekBars } from '../ui/parts';
+import { BigMoney, Card, Divider, Empty, IconBtn, Pill, Rise, Screen, Section, T, tap, useRupees } from '../ui/kit';
+import { AllocItem, MonthFilter, TxRow } from '../ui/parts';
+import { Legend, LineChart, Spark } from '../ui/charts';
 
 export function HomeScreen({ navigation }: any) {
   const s = useStore();
   const rs = useRupees();
-  const plan = monthPlan(s, s.month);
-  const monthTx = inRange(s.tx, { kind: 'month', month: s.month });
+  const m = s.month;
+  const today = monthKey(todayISO());
+  const plan = monthPlan(s, m);
+  const monthTx = inRange(s.tx, { kind: 'month', month: m });
   const recent = [...monthTx].sort(byDateDesc).slice(0, 5);
-  const leftover = plan.spendRows.reduce((x, r) => x + Math.max(0, r.left), 0);
-  const canClose = s.month < monthKey(todayISO()) && plan.income > 0 && !plan.closed && leftover > 0;
-  const cards = [...plan.spendRows, ...plan.potRows];
+  const big = monthTx.filter((t) => t.dir === 'out').sort((a, b) => b.amount - a.amount).slice(0, 3);
+  const accounts = s.accounts.filter((a) => !a.archived).map((a) => accountMonth(s, a, m));
+  const opening = accounts.reduce((x, a) => x + a.opening, 0);
+  const closing = accounts.reduce((x, a) => x + a.closing, 0);
+  const nw = netWorth(s, m);
+  const inv = investTotals(s.investments);
+  const lend = lendingTotals(s.loans);
+  const savedPct = plan.income ? Math.round(((plan.income - plan.spent) / plan.income) * 1000) / 10 : 0;
+  const balanceLine = dailyBalance(s, m);
+  const upTo = m === today ? dayOf(todayISO()) : daysIn(m);
+  const cumul = dailyCumulative(s.tx, m).slice(0, upTo);
+  const budget = plan.spendRows.reduce((x, r) => x + r.avail, 0);
+  const pace = cumul.map((_, i) => Math.round((budget * (i + 1)) / daysIn(m)));
+  const notStarted = !s.months.includes(today);
+  const prev = [...s.months].filter((x) => x < today).sort().pop();
+  const carryNow = prev ? s.accounts.filter((a) => !a.archived).reduce((x, a) => x + accountMonth(s, a, prev).closing, 0) : 0;
+  const allocRows = [...plan.spendRows].sort((a, b) => b.avail - a.avail).slice(0, 4);
+  const prevRec = [...s.months].filter((x) => x < m).sort().pop();
+  const start = (mk: string) => navigation.navigate('StartMonth', { month: mk });
 
-  const action = (Icon: LucideIcon, label: string, tint: keyof typeof PALETTE, onPress: () => void) => (
-    <Pressable key={label} onPress={() => { tap(); onPress(); }} accessibilityRole="button"
-      style={({ pressed }) => ({ alignItems: 'center', gap: 8, flex: 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <View style={{ width: 56, height: 56, borderRadius: 20, backgroundColor: PALETTE[tint].soft, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon size={23} color={PALETTE[tint].solid} strokeWidth={2.2} />
+  const quick = (Icon: LucideIcon, label: string, onPress: () => void) => (
+    <Pressable key={label} onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon size={19} color={C.navy} strokeWidth={2.3} />
       </View>
-      <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: C.ink }}>{label}</Text>
+      <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: C.ink }}>{label}</Text>
     </Pressable>
   );
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 66 }}>
-        <Pressable onPress={() => { tap(); navigation.navigate('Profile'); }} accessibilityLabel="Profile" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <LinearGradient colors={['#3A4E93', '#18224D']} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: F.bold, fontSize: 15, color: '#fff' }}>AS</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 60 }}>
+        <Pressable onPress={() => { tap(); navigation.navigate('Profile'); }} accessibilityLabel="Profile" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <LinearGradient colors={['#3A4E93', '#18224D']} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 14, color: '#fff' }}>{initials(s.profile.name)}</Text>
           </LinearGradient>
           <View>
             <T v="caption">{greeting()}</T>
-            <T v="h2">Ashwin</T>
+            <Text style={{ fontFamily: F.bold, fontSize: 16, color: C.ink, letterSpacing: -0.2 }}>{firstName(s.profile.name)}</Text>
           </View>
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <IconBtn Icon={s.hidden ? EyeOff : Eye} label={s.hidden ? 'Show amounts' : 'Hide amounts'} onPress={s.toggleHidden} />
-          <IconBtn Icon={Search} label="Search entries" onPress={() => navigation.navigate('Transactions')} />
+          <IconBtn Icon={Search} label="Search" size={38} onPress={() => navigation.navigate('Search')} />
+          <IconBtn Icon={Bell} label="Reminders" size={38} onPress={() => navigation.navigate('Notifications')} />
         </View>
       </View>
 
-      <MonthStrip />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+        <MonthFilter onStart={start} />
+        <Pressable onPress={() => { tap(); s.toggleHidden(); }} accessibilityLabel={s.hidden ? 'Show amounts' : 'Hide amounts'} hitSlop={8}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17 }}>
+          {s.hidden ? <EyeOff size={15} color={C.ink2} strokeWidth={2.2} /> : <Eye size={15} color={C.ink2} strokeWidth={2.2} />}
+          <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: C.ink2 }}>{s.hidden ? 'Show' : 'Hide'}</Text>
+        </Pressable>
+      </View>
 
-      <Rise>
-        <LinearGradient colors={['#24357A', '#0F1530']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 20, marginTop: 14, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', width: 260, height: 260, borderRadius: 130, right: -100, top: -120, backgroundColor: 'rgba(120,140,255,0.16)' }} />
-          <View style={{ position: 'absolute', width: 160, height: 160, borderRadius: 80, left: -60, bottom: -90, backgroundColor: 'rgba(80,220,170,0.10)' }} />
-          <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>Income in {monthName(s.month)}</Text>
-          <BigMoney value={plan.income} size={40} color="#fff" style={{ marginTop: 4 }} />
-
-          <View style={{ marginTop: 16 }}>
-            <SplitBar track="rgba(255,255,255,0.14)" height={12}
-              parts={[...plan.rows.map((r) => ({ value: r.planned, color: PALETTE[r.a.color].a })), { value: Math.max(0, plan.unallocated), color: 'rgba(255,255,255,0.22)' }]} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-              {plan.rows.filter((r) => r.planned > 0).map((r) => (
-                <View key={r.a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: PALETTE[r.a.color].a }} />
-                  <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.8)' }}>{r.a.name.split(' ')[0]} {compact(r.planned, s.hidden)}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-            {[['Spent', plan.spent, '#FF9AAE'], ['Left', plan.left, '#7FE0B0'], ['Unallocated', plan.unallocated, plan.unallocated < 0 ? '#FF9AAE' : '#FFD27A']].map(([l, v, c]) => (
-              <View key={l as string} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 11 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c as string }} />
-                  <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.65)' }}>{l as string}</Text>
-                </View>
-                <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 4, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
-              </View>
-            ))}
-          </View>
-
-          <Pressable onPress={() => { tap(); navigation.navigate('PlanMonth', { month: s.month }); }} accessibilityRole="button"
-            style={({ pressed }) => ({ marginTop: 16, height: 44, borderRadius: 22, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>{plan.allocated ? 'Adjust month plan' : 'Split this income'}</Text>
-            <ArrowRight size={17} color={C.ink} strokeWidth={2.4} />
-          </Pressable>
-        </LinearGradient>
-      </Rise>
-
-      {canClose && (
-        <Rise delay={80}>
-          <Pressable onPress={() => { tap(); navigation.navigate('CloseMonth', { month: s.month }); }}
-            style={[{ marginTop: 14, borderRadius: 22, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: PALETTE.emerald.soft }]}>
-            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: PALETTE.emerald.solid, alignItems: 'center', justifyContent: 'center' }}>
-              <CalendarCheck size={21} color="#fff" strokeWidth={2.2} />
+      {notStarted && (
+        <Rise>
+          <Pressable onPress={() => { tap(); start(today); }} accessibilityRole="button"
+            style={({ pressed }) => [{ marginTop: 12, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.navy, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}>
+              <CalendarPlus size={19} color="#fff" strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1 }}>
-              <T v="title">Close {monthName(s.month)}</T>
-              <T v="label" style={{ marginTop: 1 }}>Move {rs(leftover)} left over into savings or investments</T>
+              <T v="title">Start {monthName(today)}</T>
+              <T v="caption" style={{ marginTop: 1 }}>{prev ? `Carry ${rs(carryNow)} in banks and allocation leftovers from ${monthName(prev)}` : 'Begin a new monthly record'}</T>
             </View>
-            <ArrowRight size={18} color={PALETTE.emerald.b} strokeWidth={2.4} />
+            <ArrowRight size={18} color={C.navy} strokeWidth={2.4} />
           </Pressable>
         </Rise>
       )}
 
-      <View style={{ flexDirection: 'row', marginTop: 22 }}>
-        {action(Minus, 'Expense', 'rose', () => navigation.navigate('Add', { type: 'out' }))}
-        {action(ArrowDownLeft, 'Income', 'emerald', () => navigation.navigate('Add', { type: 'in' }))}
-        {action(HandCoins, 'Lending', 'amber', () => navigation.navigate('Lending'))}
-        {action(FileUp, 'Import', 'sky', () => navigation.navigate('Import'))}
-      </View>
+      <Rise delay={40}>
+        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 18, marginTop: 12, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -90, top: -110, backgroundColor: 'rgba(130,150,255,0.14)' }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.7)' }}>Bank balance · {monthName(m)}</Text>
+              <BigMoney value={closing} size={32} color="#fff" style={{ marginTop: 4 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                <Pill text={`${closing - opening >= 0 ? '+' : '−'}${compact(Math.abs(closing - opening), s.hidden)} this month`} tone="glass" dir={closing >= opening ? 'up' : 'down'} />
+                {opening ? <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.6)' }}>from {compact(opening, s.hidden)}</Text> : null}
+              </View>
+            </View>
+            <Spark values={balanceLine.slice(0, upTo)} color="#9FB2FF" width={90} height={40} />
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 16, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, paddingVertical: 10 }}>
+            {([['Money in', rs(plan.income), ArrowDownLeft], ['Money out', rs(plan.spent), ArrowUpRight], ['Kept', `${savedPct}%`, TrendingUp]] as [string, string, LucideIcon][]).map(([l, v, I], i) => (
+              <View key={l} style={{ flex: 1, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <I size={12} color="rgba(255,255,255,0.6)" strokeWidth={2.4} />
+                  <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{l}</Text>
+                </View>
+                <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 3, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{v}</Text>
+              </View>
+            ))}
+          </View>
+          {plan.income > 0 && (
+            <Text style={{ fontFamily: F.med, fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 10 }}>
+              Goal is to keep {s.profile.goalPct}% · {savedPct >= s.profile.goalPct ? 'on track' : `${Math.round((s.profile.goalPct - savedPct) * 10) / 10}% short`}
+            </Text>
+          )}
+        </LinearGradient>
+      </Rise>
 
-      <Section title="Allocations" action="Manage" onAction={() => navigation.navigate('Plan')} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 6 }}
-        decelerationRate="fast" snapToInterval={184}>
-        {cards.map((r, i) => (
-          <Rise key={r.a.id} delay={60 * i}><AllocCard r={r} onPress={() => navigation.navigate('Allocation', { id: r.a.id })} /></Rise>
-        ))}
-        <NewAllocCard onPress={() => navigation.navigate('EditAlloc')} />
+      <Rise delay={80}>
+        <Card style={{ marginTop: 12, flexDirection: 'row', paddingVertical: 12 }} pad={8}>
+          {quick(Minus, 'Expense', () => navigation.navigate('Add', { type: 'out' }))}
+          {quick(ArrowDownLeft, 'Income', () => navigation.navigate('Add', { type: 'in' }))}
+          {quick(ArrowLeftRight, 'Transfer', () => navigation.navigate('Add', { type: 'transfer' }))}
+          {quick(HandCoins, 'Lending', () => navigation.navigate('Lending'))}
+        </Card>
+      </Rise>
+
+      <Section title="Net worth" action="Insights" onAction={() => navigation.navigate('Insights')} />
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <BigMoney value={nw.total} size={26} />
+          <T v="caption">end of {monthName(m)}</T>
+        </View>
+        <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 3, marginTop: 12, backgroundColor: C.mist }}>
+          {[[nw.banks, C.navy], [nw.inv, '#6E80C4'], [nw.owedToMe, '#B7C2E6']].filter(([v]) => (v as number) > 0).map(([v, c], i) => (
+            <View key={i} style={{ flex: v as number, backgroundColor: c as string, borderRadius: 2 }} />
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', marginTop: 12 }}>
+          {[['Banks', nw.banks, C.navy, 'Wallet'], ['Investments', nw.inv, '#6E80C4', 'Investments'], ['Lent out', nw.owedToMe - nw.iOwe, '#B7C2E6', 'Lending']].map(([l, v, c, to]) => (
+            <Pressable key={l as string} style={{ flex: 1 }} onPress={() => { tap(); navigation.navigate(to as string); }} accessibilityRole="button">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: c as string }} />
+                <T v="caption">{l as string}</T>
+              </View>
+              <Text style={{ fontFamily: F.bold, fontSize: 14, color: (v as number) < 0 ? C.down : C.ink, marginTop: 2, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+
+      <Section title="Bank accounts" action="Manage" onAction={() => navigation.navigate('Wallet', { tab: 'accounts' })} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10, paddingBottom: 8 }}>
+        {accounts.map((a) => {
+          const d = a.closing - a.opening;
+          return (
+            <Pressable key={a.acc.id} onPress={() => { tap(); navigation.navigate('Account', { id: a.acc.id }); }}
+              style={({ pressed }) => [{ width: 210, backgroundColor: C.surface, borderRadius: 18, padding: 14, transform: [{ scale: pressed ? 0.97 : 1 }] }, shadow]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}>
+                  <Landmark size={16} color={C.navy} strokeWidth={2.2} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T v="title" numberOfLines={1}>{a.acc.name}</T>
+                  <T v="caption" numberOfLines={1}>{a.acc.type}{a.acc.last4 ? ` · ••${a.acc.last4}` : ''}</T>
+                </View>
+              </View>
+              <Text style={{ fontFamily: F.bold, fontSize: 19, color: C.ink, marginTop: 12, letterSpacing: -0.4, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{rs(a.closing)}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                <T v="caption">Opened at {compact(a.opening, s.hidden)}</T>
+                <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: d >= 0 ? C.up : C.down }}>{d >= 0 ? '+' : '−'}{compact(Math.abs(d), s.hidden)}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
       </ScrollView>
 
-      {monthTx.length > 0 && (
-        <>
-          <Section title="Spending by week" />
-          <Card>
-            <T v="caption">Spent in {monthName(s.month)}</T>
-            <BigMoney value={plan.spent} size={28} style={{ marginTop: 2 }} />
-            <WeekBars weeks={weekly(monthTx)} />
-          </Card>
+      <Section title="Allocations" action="All" onAction={() => navigation.navigate('Plan')} />
+      <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
+        {allocRows.length ? allocRows.map((r, i) => (
+          <View key={r.a.id}>{i > 0 && <Divider inset={50} />}<AllocItem r={r} onPress={() => navigation.navigate('Allocation', { id: r.a.id })} /></View>
+        )) : <Empty Icon={ChartLine} title="No allocations yet" action="Create one" onAction={() => navigation.navigate('EditAlloc')} />}
+      </Card>
 
-          <Section title="Recent" action="See all" onAction={() => navigation.navigate('Transactions')} />
+      {cumul.some((v) => v > 0) && (
+        <>
+          <Section title="Spending pace" />
+          <Card>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View>
+                <T v="caption">Spent by {fmtDay(`${m}-${String(upTo).padStart(2, '0')}`)}</T>
+                <BigMoney value={cumul[cumul.length - 1] ?? 0} size={22} style={{ marginTop: 2 }} />
+              </View>
+              {budget > 0 && <Pill text={`${Math.round(((cumul[cumul.length - 1] ?? 0) / budget) * 100)}% of ${compact(budget, s.hidden)}`} tone={(cumul[cumul.length - 1] ?? 0) > budget ? 'down' : 'mut'} />}
+            </View>
+            <View style={{ marginTop: 12 }}>
+              <LineChart height={130}
+                series={[{ name: 'Spent', values: cumul, color: C.navy, area: true }, ...(budget ? [{ name: 'Even pace', values: pace, color: '#9AA6C8', dashed: true }] : [])]}
+                labels={cumul.map((_, i) => String(i + 1))} tipLabel={(i) => `By ${fmtDay(`${m}-${String(i + 1).padStart(2, '0')}`)}`} />
+            </View>
+            <View style={{ marginTop: 10 }}><Legend items={[{ label: 'Spent so far', color: C.navy }, ...(budget ? [{ label: 'Even pace of plan', color: '#9AA6C8', dashed: true }] : [])]} /></View>
+          </Card>
+        </>
+      )}
+
+      {big.length > 0 && (
+        <>
+          <Section title="Biggest spends" action="All" onAction={() => navigation.navigate('Activity', { sort: 'high' })} />
           <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-            {recent.map((t, i) => (
+            {big.map((t, i) => (
               <View key={t.id}>
-                {i > 0 && <Divider inset={52} />}
-                <TxRow t={t} onPress={() => navigation.navigate('Transactions', { focus: t.id })} />
+                {i > 0 && <Divider inset={40} />}
+                <Pressable onPress={() => { tap(); navigation.navigate('Activity', { focus: t.id }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
+                  <Text style={{ width: 28, fontFamily: F.bold, fontSize: 15, color: C.ink3 }}>#{i + 1}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T v="title" numberOfLines={1}>{t.title}</T>
+                    <T v="caption">{fmtDay(t.date)} · {Math.round((t.amount / Math.max(1, plan.spent)) * 100)}% of the month's spending</T>
+                  </View>
+                  <Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink, fontVariant: ['tabular-nums'] }}>{rs(t.amount)}</Text>
+                </Pressable>
               </View>
             ))}
           </Card>
         </>
       )}
 
-      {monthTx.length === 0 && (
-        <Card style={{ marginTop: 24, alignItems: 'center' }} pad={24}>
-          <T v="h2">Nothing in {monthName(s.month)} yet</T>
-          <T v="label" style={{ textAlign: 'center', marginTop: 6 }}>Add your salary first, then split it across your allocations.</T>
-          <Button title="Add income" size="md" style={{ marginTop: 16 }} Icon={ArrowDownLeft} onPress={() => navigation.navigate('Add', { type: 'in' })} />
-        </Card>
-      )}
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        <Pressable onPress={() => { tap(); navigation.navigate('Investments'); }} style={({ pressed }) => [{ flex: 1, backgroundColor: C.surface, borderRadius: 18, padding: 14, transform: [{ scale: pressed ? 0.97 : 1 }] }, shadow]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <TrendingUp size={17} color={C.navy} strokeWidth={2.3} />
+            <Pill text={`${inv.pct >= 0 ? '+' : ''}${Math.round(inv.pct * 10) / 10}%`} tone={inv.gain >= 0 ? 'up' : 'down'} />
+          </View>
+          <T v="caption" style={{ marginTop: 10 }}>Investments</T>
+          <Text style={{ fontFamily: F.bold, fontSize: 16, color: C.ink, marginTop: 1 }} numberOfLines={1}>{rs(inv.current)}</Text>
+        </Pressable>
+        <Pressable onPress={() => { tap(); navigation.navigate('Lending'); }} style={({ pressed }) => [{ flex: 1, backgroundColor: C.surface, borderRadius: 18, padding: 14, transform: [{ scale: pressed ? 0.97 : 1 }] }, shadow]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <HandCoins size={17} color={C.navy} strokeWidth={2.3} />
+            {lend.iOwe > 0 ? <Pill text={`owe ${compact(lend.iOwe, s.hidden)}`} tone="down" /> : null}
+          </View>
+          <T v="caption" style={{ marginTop: 10 }}>To collect</T>
+          <Text style={{ fontFamily: F.bold, fontSize: 16, color: C.ink, marginTop: 1 }} numberOfLines={1}>{rs(lend.owedToMe)}</Text>
+        </Pressable>
+      </View>
+
+      <Section title="Recent" action="See all" onAction={() => navigation.navigate('Activity')} />
+      <Card pad={0} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+        {recent.length ? recent.map((t, i) => (
+          <View key={t.id}>
+            {i > 0 && <Divider inset={52} />}
+            <TxRow t={t} onPress={() => navigation.navigate('Activity', { focus: t.id })} />
+          </View>
+        )) : (
+          <Empty Icon={Receipt} title={`Nothing in ${monthLabel(m)} yet`} sub={plan.carry ? `${rs(plan.carry)} carried into your allocations. Add your salary to plan the month.` : 'Add your salary first, then split it across your allocations.'}
+            action="Add income" onAction={() => navigation.navigate('Add', { type: 'in' })} />
+        )}
+      </Card>
+      {prevRec && <T v="caption" style={{ textAlign: 'center', marginTop: 14 }}>Carried from {monthName(prevRec)} into this month: {rs(opening)} in banks</T>}
     </Screen>
   );
 }
-

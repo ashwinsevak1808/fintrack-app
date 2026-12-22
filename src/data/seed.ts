@@ -1,4 +1,4 @@
-import { Account, Allocation, BankCard, CatId, Tx } from '../types';
+import { Allocation, BankAccount, BankCard, CatId, IdKind, InvestKind, Investment, NotifSettings, Profile, Tx } from '../types';
 import { C } from '../theme';
 
 // April 2026 from the monthly sheet. The sheet has no dates, so these days are placeholders.
@@ -43,10 +43,31 @@ export const SEED_PLANS: Record<string, Record<string, number>> = {
   '2026-04': { family: 85000, personal: 5000, business: 0, learning: 0, rest: 29670, savings: 0, invest: 0 },
 };
 
-export const ACCOUNTS: Account[] = [
-  { id: 'icici', name: 'ICICI Bank', role: 'Primary · salary' },
-  { id: 'sbi', name: 'SBI', role: 'Secondary' },
+export const SEED_MONTHS = ['2026-04'];
+
+// Opening is 0 because the sheet's "Brought forward" entry already carries the ₹11,875 into April.
+export const SEED_ACCOUNTS: BankAccount[] = [
+  { id: 'icici', name: 'ICICI Bank', type: 'Salary', last4: '', role: 'Primary · salary', opening: 0, since: SINCE },
+  { id: 'sbi', name: 'SBI', type: 'Savings', last4: '', role: 'Secondary', opening: 0, since: SINCE },
 ];
+
+export const SEED_INVEST: Investment[] = [
+  { id: 'inv-motilal', name: 'Motilal Oswal SIP', kind: 'mf', invested: 1500, current: 1500, monthly: 1500, start: SINCE, updated: '2026-04-02' },
+];
+
+export const DEFAULT_PROFILE: Profile = {
+  name: 'Ashwin Sevak', dob: '', phone: '', email: '', occupation: '', employer: '', city: '', salaryDay: 1, goalPct: 20,
+};
+
+export const DEFAULT_NOTIF: NotifSettings = {
+  daily: true, dailyAt: '21:00', monthStart: true, monthEnd: true, salary: true, budget: true, lending: true, cards: true,
+};
+
+export const INVEST_KINDS: Record<InvestKind, string> = {
+  mf: 'Mutual fund', stock: 'Stocks', fd: 'Fixed deposit', ppf: 'PPF', epf: 'EPF', nps: 'NPS', gold: 'Gold', other: 'Other',
+};
+
+export const ID_KINDS: Record<IdKind, string> = { upi: 'UPI ID', wallet: 'Wallet', fastag: 'FASTag', other: 'Other' };
 
 export const SEED_CARDS: BankCard[] = [
   { id: 'card-icici', bank: 'ICICI Bank', kind: 'Debit', network: '', last4: '', expiry: '', holder: '', theme: 'black' },

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, Pencil, Plus } from 'lucide-react-native';
 import { C, F, PALETTE } from '../theme';
-import { byDateDesc, monthPlan, plannedFor, potBalance, summary, inRange } from '../lib/calc';
+import { allocRow, byDateDesc, monthPlan, plannedFor, potBalance, summary, inRange } from '../lib/calc';
 import { compact, monthName, monthShort } from '../lib/format';
 import { iconOf } from '../lib/icons';
 import { useStore } from '../store';
@@ -19,21 +19,21 @@ export function AllocationScreen({ navigation, route }: any) {
   const p = PALETTE[a.color];
   const Icon = iconOf(a.icon);
   const plan = monthPlan(s, s.month);
-  const r = plan.rows.find((x) => x.a.id === a.id) ?? { planned: 0, spent: 0, left: 0, pct: 0, swept: 0 };
+  const r = plan.rows.find((x) => x.a.id === a.id) ?? allocRow(s, a, s.month);
   const isPot = a.kind !== 'spend';
   const tx = s.tx.filter((t) => t.alloc === a.id && t.date.slice(0, 7) === s.month).sort(byDateDesc);
   const sweepsIn = s.sweeps.filter((x) => x.to === a.id);
 
   // Last six months that have data, oldest first.
-  const months = [...new Set(s.tx.map((t) => t.date.slice(0, 7)))].sort().slice(-6);
+  const months = [...s.months].filter((m) => m <= s.month).sort().slice(-6);
   const hist = months.map((m) => ({ m, planned: plannedFor(s, m, a), spent: summary(inRange(s.tx, { kind: 'month', month: m })).byAlloc[a.id] ?? 0 }));
   const hmax = Math.max(1, ...hist.map((h) => Math.max(h.planned, h.spent)));
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={[p.a, p.b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', width: 300, height: 300, borderRadius: 150, right: -120, top: -100, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+        <LinearGradient colors={['#26387E', '#121A3E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', width: 300, height: 300, borderRadius: 150, right: -120, top: -100, backgroundColor: 'rgba(130,150,255,0.12)' }} />
           <SafeAreaView edges={['top']} style={{ paddingHorizontal: 20, paddingBottom: 24 }}>
             <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <IconBtn Icon={ChevronLeft} label="Back" tone="dark" onPress={() => navigation.goBack()} />
@@ -43,8 +43,8 @@ export function AllocationScreen({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon size={20} color="#fff" strokeWidth={2.2} />
+                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: p.soft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon size={20} color={p.solid} strokeWidth={2.2} />
                   </View>
                   <View>
                     <Text style={{ fontFamily: F.bold, fontSize: 19, color: '#fff' }}>{a.name}</Text>
@@ -52,20 +52,20 @@ export function AllocationScreen({ navigation, route }: any) {
                   </View>
                 </View>
                 <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.78)', marginTop: 18 }}>{isPot ? 'Balance' : r.left < 0 ? 'Over budget by' : 'Left to spend'}</Text>
-                <Text style={{ fontFamily: F.bold, fontSize: 38, color: '#fff', letterSpacing: -1.2, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
-                  {rs(isPot ? potBalance(s, a) : Math.abs(r.left))}
+                <Text style={{ fontFamily: F.bold, fontSize: 32, color: r.left < 0 && !isPot ? '#FFB3C1' : '#fff', letterSpacing: -1, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
+                  {rs(isPot ? potBalance(s, a, s.month) : Math.abs(r.left))}
                 </Text>
               </View>
               {!isPot && (
-                <Ring pct={r.pct} size={92} stroke={9} color="#fff" track="rgba(255,255,255,0.22)">
+                <Ring pct={r.pct} size={86} stroke={8} color={r.left < 0 ? '#FFB3C1' : '#9FB2FF'} track="rgba(255,255,255,0.14)">
                   <Text style={{ fontFamily: F.bold, fontSize: 18, color: '#fff' }}>{Math.round(r.pct)}%</Text>
                   <Text style={{ fontFamily: F.semi, fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>used</Text>
                 </Ring>
               )}
             </View>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-              {[['Planned', r.planned], ['Spent', r.spent], [isPot ? 'Moved in' : 'Moved out', isPot ? sweepsIn.reduce((x, y) => x + y.amount, 0) : r.swept]].map(([l, v]) => (
-                <View key={l as string} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 16, padding: 10 }}>
+              {[['Carried in', r.carry], ['Added', r.planned + r.sweptIn], ['Spent', r.spent]].map(([l, v]) => (
+                <View key={l as string} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 10 }}>
                   <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{l as string}</Text>
                   <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit>{rs(v as number)}</Text>
                 </View>
@@ -75,7 +75,7 @@ export function AllocationScreen({ navigation, route }: any) {
         </LinearGradient>
 
         <View style={{ paddingHorizontal: 20 }}>
-          <Button title={isPot ? 'Spend from this' : 'Add expense here'} Icon={Plus} color={p.solid} style={{ marginTop: 18 }}
+          <Button title={isPot ? 'Spend from this' : 'Add expense here'} Icon={Plus} style={{ marginTop: 16 }}
             onPress={() => navigation.navigate('Add', { type: 'out', alloc: a.id })} />
 
           {hist.length > 1 && (
@@ -86,16 +86,16 @@ export function AllocationScreen({ navigation, route }: any) {
                   {hist.map((h) => (
                     <View key={h.m} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3 }}>
-                        <View style={{ width: 9, height: Math.max(4, (h.planned / hmax) * 92), borderRadius: 5, backgroundColor: p.soft }} />
-                        <View style={{ width: 9, height: Math.max(4, (h.spent / hmax) * 92), borderRadius: 5, backgroundColor: h.spent > h.planned ? C.down : p.solid }} />
+                        <View style={{ width: 9, height: Math.max(4, (h.planned / hmax) * 92), borderRadius: 5, backgroundColor: '#C5CFEC' }} />
+                        <View style={{ width: 9, height: Math.max(4, (h.spent / hmax) * 92), borderRadius: 5, backgroundColor: h.spent > h.planned ? C.down : C.navy }} />
                       </View>
                       <Text style={{ fontFamily: F.semi, fontSize: 11, color: C.ink3, marginTop: 6 }}>{monthShort(h.m)}</Text>
                     </View>
                   ))}
                 </View>
                 <View style={{ flexDirection: 'row', gap: 14, marginTop: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: p.soft }} /><T v="caption">Planned</T></View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: p.solid }} /><T v="caption">Spent</T></View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: '#C5CFEC' }} /><T v="caption">Planned</T></View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: C.navy }} /><T v="caption">Spent</T></View>
                 </View>
               </Card>
             </>

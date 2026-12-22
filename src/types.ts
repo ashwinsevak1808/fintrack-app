@@ -3,7 +3,7 @@ import type { ColorKey } from './theme';
 export type CatId =
   | 'family' | 'emi' | 'utility' | 'invest' | 'other'
   | 'salary' | 'business' | 'refund' | 'opening' | 'transfer';
-export type AccountId = 'icici' | 'sbi';
+export type AccountId = string;
 export type EntryType = 'out' | 'in' | 'transfer' | 'lent';
 export type AllocKind = 'spend' | 'save' | 'invest';
 
@@ -18,7 +18,7 @@ export interface Allocation {
   archived?: string; // YYYY-MM from which it no longer gets money
 }
 
-// Leftover moved out of an allocation when a month is closed.
+// Leftover moved out of an allocation at the end of a month.
 export interface Sweep {
   id: string;
   month: string;
@@ -71,8 +71,63 @@ export interface VaultItem {
   username: string;
 }
 
-export interface Account {
+export type AccountType = 'Savings' | 'Salary' | 'Current' | 'Cash' | 'Wallet';
+
+export interface BankAccount {
   id: AccountId;
   name: string;
-  role: string;
+  type: AccountType;
+  last4: string;
+  role: string;     // short line under the name, e.g. "Salary comes here"
+  opening: number;  // balance at the start of `since`
+  since: string;    // YYYY-MM
+  archived?: boolean;
+}
+
+export type IdKind = 'upi' | 'wallet' | 'fastag' | 'other';
+
+// UPI IDs and other payment handles. None of these are secrets.
+export interface PayId {
+  id: string;
+  kind: IdKind;
+  label: string;    // e.g. GPay, PhonePe, Paytm wallet
+  value: string;    // e.g. name@okicici
+  account?: AccountId;
+}
+
+export type InvestKind = 'mf' | 'stock' | 'fd' | 'ppf' | 'epf' | 'nps' | 'gold' | 'other';
+
+export interface Investment {
+  id: string;
+  name: string;
+  kind: InvestKind;
+  invested: number;
+  current: number;
+  monthly?: number; // SIP or monthly contribution
+  start?: string;   // YYYY-MM
+  updated: string;  // ISO date the current value was last set
+  note?: string;
+}
+
+export interface Profile {
+  name: string;
+  dob: string;        // YYYY-MM-DD or ''
+  phone: string;
+  email: string;
+  occupation: string;
+  employer: string;
+  city: string;
+  salaryDay: number;  // day of month salary usually arrives, 0 = not set
+  goalPct: number;    // savings goal as % of income
+}
+
+export interface NotifSettings {
+  daily: boolean;
+  dailyAt: string;    // HH:MM
+  monthStart: boolean;
+  monthEnd: boolean;
+  salary: boolean;
+  budget: boolean;
+  lending: boolean;
+  cards: boolean;
 }
