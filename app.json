@@ -64,7 +64,8 @@
           "imageWidth": 112,
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "./plugins/withMlkitModels"
     ]
   }
 }
