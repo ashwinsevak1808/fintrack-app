@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, TrendingUp, Wallet } from 'lucide-react-native';
+import { Palette, Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, TrendingUp, Wallet } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
 import { ageFrom, fmtDay, initials, uid } from '../lib/format';
@@ -88,6 +88,8 @@ export function ProfileScreen({ navigation }: any) {
         <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily, month start and end, salary" chevron onPress={() => navigation.navigate('Notifications')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Excel, PDF and SMS (next build)" chevron onPress={() => navigation.navigate('Import')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={Palette} size={36} square />} title="Design system" sub="Colours, buttons, logos and parts" chevron onPress={() => navigation.navigate('DesignSystem')} />
       </Card>
 
       <Section title="Vault" action="Add" onAction={() => setAdding(true)} />

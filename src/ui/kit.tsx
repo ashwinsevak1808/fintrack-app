@@ -334,23 +334,25 @@ export function Row({ left, title, sub, right, onPress, chevron }: { left?: Reac
 
 export const inputStyle = { fontFamily: F.semi, fontSize: 15, color: C.ink, paddingVertical: 4, outlineStyle: 'none' } as unknown as TextStyle;
 
-export function Field({ label, value, onChangeText, placeholder, secure, numeric, autoFocus, maxLength, prefix, hint, error, keyboard, caps, right }: {
+export function Field({ label, value, onChangeText, placeholder, secure, numeric, autoFocus, maxLength, prefix, hint, error, keyboard, caps, right, multiline, disabled }: {
   label: string; value: string; onChangeText: (s: string) => void; placeholder?: string; secure?: boolean; numeric?: boolean; autoFocus?: boolean; maxLength?: number; prefix?: string;
   hint?: string; error?: string; keyboard?: 'default' | 'email-address' | 'phone-pad' | 'number-pad' | 'decimal-pad'; caps?: 'none' | 'words' | 'sentences'; right?: React.ReactNode;
+  multiline?: boolean; disabled?: boolean;
 }) {
   const [focus, setFocus] = useState(false);
   const line = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(line, { toValue: focus ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [focus]);
   const active = focus || value.length > 0;
   return (
-    <View style={{ paddingTop: 2 }}>
+    <View style={{ paddingTop: 2, opacity: disabled ? 0.6 : 1 }}>
       <Text style={{ fontFamily: F.semi, fontSize: 11.5, letterSpacing: 0.2, color: error ? C.down : focus ? C.navy : C.ink3 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
         {prefix ? <Text style={{ fontFamily: F.semi, fontSize: 16, color: active ? C.ink : C.ink3, marginRight: 3 }}>{prefix}</Text> : null}
         <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#B8BDCC" secureTextEntry={secure} maxLength={maxLength}
           autoFocus={autoFocus} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
           keyboardType={keyboard ?? (numeric ? 'number-pad' : 'default')} autoCapitalize={caps ?? (numeric || secure || keyboard === 'email-address' ? 'none' : 'words')}
-          style={[inputStyle, { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 6 }]} />
+          multiline={multiline} editable={!disabled} textAlignVertical={multiline ? 'top' : 'center'}
+          style={[inputStyle, { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 6, color: disabled ? C.ink3 : C.ink }, multiline && { minHeight: 72, lineHeight: 22 }]} />
         {right}
       </View>
       <View style={{ height: 2, backgroundColor: C.line, borderRadius: 1, overflow: 'hidden' }}>

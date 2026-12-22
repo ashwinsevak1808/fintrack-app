@@ -12,6 +12,7 @@ import { compact, fmtDay, fyLabel, monthKey, monthLabel, monthShort, todayISO } 
 import { iconOf } from '../lib/icons';
 import { AllocRow } from '../lib/calc';
 import { useStore } from '../store';
+import { NetworkMark } from './brand';
 import { Amt, Avatar, Bar, Button, Chip, DropPill, IconCircle, Sheet, T, tap, useRupees } from './kit';
 
 export const CAT_ICON: Record<CatId, LucideIcon> = {
@@ -254,7 +255,7 @@ export function CardFace({ c, height = CARD_H, compactView }: { c: BankCard; hei
           <Text style={{ fontFamily: F.bold, fontSize: 17, color: fg, letterSpacing: -0.2 }} numberOfLines={1}>{c.bank || 'Your bank'}</Text>
           <Text style={{ fontFamily: F.semi, fontSize: 11, color: dim, marginTop: 2, letterSpacing: 0.8 }}>{c.kind.toUpperCase()}</Text>
         </View>
-        <Text style={{ fontFamily: F.bold, fontSize: 15, color: fg, letterSpacing: 0.4 }}>{c.network || ''}</Text>
+        <NetworkMark network={c.network} height={22} light={dark} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <LinearGradient colors={['#E9D7A6', '#C3A764']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 30, borderRadius: 7 }}>

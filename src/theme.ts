@@ -35,6 +35,12 @@ export const F = {
  * - Colour: navy is the only accent. Green only for money in, red only for over budget or money owed.
  * - Type: titles semibold or bold, numbers bold with tabular figures, never italic, never below 11 px.
  */
+// Navy scale: the only accent. 800 is the brand colour.
+export const NAVY = {
+  50: '#F2F4FA', 100: '#E6EAF5', 200: '#C9D1E8', 300: '#A3B1DE', 400: '#7E90CC',
+  500: '#5B6FB4', 600: '#3A4E93', 700: '#26387E', 800: '#1F2D66', 900: '#121A3E',
+};
+export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
 export const R = { card: 20, tile: 14, icon: 12, btn: 14, sheet: 26 };
 
 // Flat surface: white with a hairline border. Kept under the old name so every card uses the same level.
