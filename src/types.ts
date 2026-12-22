@@ -114,7 +114,15 @@ export interface Investment {
   start?: string;   // YYYY-MM
   updated: string;  // ISO date the current value was last set
   note?: string;
+  // Live price link (optional): NSE/BSE symbol like "TCS.NS", or an AMFI scheme code for a fund.
+  symbol?: string;
+  code?: string;
+  units?: number;
+  price?: number;   // last unit price / NAV fetched
+  sipDay?: number;  // day of month the SIP or contribution goes out, for reminders
 }
+
+export interface WatchItem { kind: 'stock' | 'index' | 'fund'; id: string; name: string }
 
 export interface Profile {
   name: string;
@@ -137,4 +145,6 @@ export interface NotifSettings {
   budget: boolean;
   lending: boolean;
   cards: boolean;
+  invest: boolean;   // SIP / contribution day, card bill due
+  digest: boolean;   // weekly where-money-went
 }

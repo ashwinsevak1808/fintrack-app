@@ -8,7 +8,7 @@ export const DEFAULT_PROFILE: Profile = {
 };
 
 export const DEFAULT_NOTIF: NotifSettings = {
-  daily: true, dailyAt: '21:00', monthStart: true, monthEnd: true, salary: true, budget: true, lending: true, cards: true,
+  daily: true, dailyAt: '21:00', monthStart: true, monthEnd: true, salary: true, budget: true, lending: true, cards: true, invest: true, digest: true,
 };
 
 export const INVEST_KINDS: Record<InvestKind, string> = {

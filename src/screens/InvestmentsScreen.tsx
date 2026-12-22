@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Plus, Trash2, TrendingUp } from 'lucide-react-native';
+import { CandlestickChart, LineChart as LineIcon, Plus, RefreshCw, Trash2, TrendingUp } from 'lucide-react-native';
+import { latestPrice } from '../lib/market';
 import { Investment, InvestKind } from '../types';
 import { INVEST_KINDS } from '../data/seed';
 import { C, F } from '../theme';
@@ -25,6 +26,25 @@ export function InvestmentsScreen({ navigation }: any) {
   const [current, setCurrent] = useState('');
   const [monthly, setMonthly] = useState('');
   const [del, setDel] = useState(false);
+  const [units, setUnits] = useState('');
+  const [sipDay, setSipDay] = useState('');
+  const [sync, setSync] = useState<'idle' | 'busy' | 'done' | 'fail'>('idle');
+
+  // Holdings linked to a symbol or fund: value them at today's price.
+  const refresh = async () => {
+    const linked = s.investments.filter((x) => (x.symbol || x.code) && x.units);
+    if (!linked.length) return;
+    setSync('busy');
+    const res = await Promise.all(linked.map(async (x) => [x, await latestPrice(x)] as const));
+    let ok = 0;
+    for (const [x, p] of res) {
+      if (!p) continue;
+      ok++;
+      s.saveInvest({ ...x, price: p.price, current: Math.round((x.units ?? 0) * p.price), updated: p.at });
+    }
+    setSync(ok ? 'done' : 'fail');
+  };
+  useEffect(() => { refresh(); }, []);
 
   const byKind = (Object.keys(INVEST_KINDS) as InvestKind[])
     .map((k, i) => ({ k, value: s.investments.filter((x) => x.kind === k).reduce((a, x) => a + x.current, 0), color: SHADES[i] }))
@@ -34,19 +54,35 @@ export function InvestmentsScreen({ navigation }: any) {
     const x = i ?? { id: uid(), name: '', kind: 'mf' as InvestKind, invested: 0, current: 0, updated: todayISO() };
     setIsNew(!i); setEdit(x); setDel(false);
     setName(x.name); setKind(x.kind); setInvested(x.invested ? String(x.invested) : ''); setCurrent(x.current ? String(x.current) : ''); setMonthly(x.monthly ? String(x.monthly) : '');
+    setUnits(x.units ? String(x.units) : ''); setSipDay(x.sipDay ? String(x.sipDay) : '');
   };
   const save = () => {
     if (!edit || !name.trim()) return;
     const inv = Number(invested || 0);
-    s.saveInvest({ ...edit, name: name.trim(), kind, invested: inv, current: current ? Number(current) : inv, monthly: monthly ? Number(monthly) : undefined,
-      start: edit.start ?? monthKey(todayISO()), updated: todayISO() });
+    const u = Number(units) || undefined;
+    const live = (edit.symbol || edit.code) && u && edit.price ? Math.round(u * edit.price) : undefined;
+    s.saveInvest({ ...edit, name: name.trim(), kind, invested: inv, current: live ?? (current ? Number(current) : inv), monthly: monthly ? Number(monthly) : undefined,
+      units: u, sipDay: Math.min(28, Number(sipDay) || 0) || undefined, start: edit.start ?? monthKey(todayISO()), updated: todayISO() });
     thud(); setEdit(null);
   };
   const num = (v: string) => v.replace(/[^\d]/g, '');
 
   return (
     <Screen>
-      <Header title="Investments" onBack={() => navigation.goBack()} right={<IconBtn Icon={Plus} label="Add investment" onPress={() => openSheet()} />} />
+      <Header title="Investments" onBack={() => navigation.goBack()} right={
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <IconBtn Icon={CandlestickChart} label="Markets" onPress={() => navigation.navigate('Markets')} />
+          <IconBtn Icon={Plus} label="Add investment" onPress={() => openSheet()} />
+        </View>
+      } />
+      <Pressable onPress={() => { tap(); navigation.navigate('Markets'); }} accessibilityRole="button"
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: C.navy, marginBottom: 12, opacity: pressed ? 0.9 : 1 })}>
+        <LineIcon size={18} color="#fff" strokeWidth={2.3} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: F.bold, fontSize: 14, color: '#fff' }}>Stocks and mutual funds</Text>
+          <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>Live prices, charts, top movers. Add a holding to track it live.</Text>
+        </View>
+      </Pressable>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ flex: 1 }}>
@@ -87,7 +123,7 @@ export function InvestmentsScreen({ navigation }: any) {
               <Pressable onPress={() => { tap(); openSheet(x); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, opacity: pressed ? 0.6 : 1 })}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T v="title" numberOfLines={1}>{x.name}</T>
-                  <T v="caption" numberOfLines={1} style={{ marginTop: 2 }}>{INVEST_KINDS[x.kind]}{x.monthly ? ` · ${compact(x.monthly, s.hidden)} a month` : ''}</T>
+                  <T v="caption" numberOfLines={1} style={{ marginTop: 2 }}>{(x.symbol || x.code) && x.units ? `${x.units} ${x.kind === 'mf' ? 'units' : 'shares'} · live` : INVEST_KINDS[x.kind]}{x.monthly ? ` · ${compact(x.monthly, s.hidden)} a month${x.sipDay ? ` on the ${x.sipDay}${['th', 'st', 'nd', 'rd'][x.sipDay % 10 > 3 || [11, 12, 13].includes(x.sipDay) ? 0 : x.sipDay % 10]}` : ''}` : ''}</T>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Amt style={{ fontFamily: F.bold, fontSize: 15, color: C.ink, fontVariant: ['tabular-nums'] }}>{rs(x.current)}</Amt>
@@ -98,7 +134,10 @@ export function InvestmentsScreen({ navigation }: any) {
           );
         })}
       </Card>
-      <T v="caption" style={{ marginTop: 10 }}>Values are what you enter. Update the current value whenever you check your app or statement.</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+        <T v="caption" style={{ flex: 1 }}>{sync === 'busy' ? 'Updating live prices…' : sync === 'done' ? 'Linked holdings are at today’s prices. Others show the value you entered.' : sync === 'fail' ? 'Could not reach market data; showing the last saved values.' : 'Values are what you enter. Add a stock or fund from Markets to track it live.'}</T>
+        {s.investments.some((x) => x.symbol || x.code) && <IconBtn Icon={RefreshCw} label="Refresh prices" size={34} tone="ghost" onPress={refresh} />}
+      </View>
 
       <Sheet visible={!!edit} onClose={() => setEdit(null)} title={isNew ? 'Add investment' : 'Update investment'}
         footer={del ? (
@@ -124,7 +163,11 @@ export function InvestmentsScreen({ navigation }: any) {
             <View style={{ flex: 1 }}><Field label="Put in so far" prefix="₹" value={invested} keyboard="number-pad" onChangeText={(v) => setInvested(num(v))} /></View>
             <View style={{ flex: 1 }}><Field label="Worth now" prefix="₹" value={current} keyboard="number-pad" placeholder={invested || '0'} onChangeText={(v) => setCurrent(num(v))} /></View>
           </View>
-          <Field label="Monthly SIP or contribution (optional)" prefix="₹" value={monthly} keyboard="number-pad" onChangeText={(v) => setMonthly(num(v))} />
+          {(edit?.symbol || edit?.code) && <Field label={kind === 'mf' ? 'Units held' : 'Shares held'} value={units} keyboard="decimal-pad" onChangeText={(v) => setUnits(v.replace(/[^\d.]/g, ''))} hint={edit?.price ? `Now ₹${edit.price} each` : undefined} />}
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <View style={{ flex: 3 }}><Field label="Monthly SIP (optional)" prefix="₹" value={monthly} keyboard="number-pad" onChangeText={(v) => setMonthly(num(v))} /></View>
+            <View style={{ flex: 2 }}><Field label="On day" value={sipDay} keyboard="number-pad" placeholder="1–28" onChangeText={(v) => setSipDay(num(v).slice(0, 2))} /></View>
+          </View>
         </View>
       </Sheet>
     </Screen>

@@ -178,13 +178,13 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-export function IconBtn({ Icon, onPress, label, size = 40, tone = 'light', dot }: { Icon: LucideIcon; onPress?: () => void; label: string; size?: number; tone?: 'light' | 'ghost' | 'dark'; dot?: boolean }) {
-  const bg = tone === 'light' ? C.surface : tone === 'ghost' ? C.mist : 'rgba(255,255,255,0.16)';
-  const fg = tone === 'dark' ? '#fff' : C.ink;
+export function IconBtn({ Icon, onPress, label, size = 40, tone = 'light', dot, active }: { Icon: LucideIcon; onPress?: () => void; label: string; size?: number; tone?: 'light' | 'ghost' | 'dark'; dot?: boolean; active?: boolean }) {
+  const bg = active ? C.navy : tone === 'light' ? C.surface : tone === 'ghost' ? C.mist : 'rgba(255,255,255,0.16)';
+  const fg = active || tone === 'dark' ? '#fff' : C.ink;
   return (
-    <Spring accessibilityLabel={label} accessibilityRole="button" onPress={() => { tap(); onPress?.(); }} hitSlop={6} scaleTo={0.9}
+    <Spring accessibilityLabel={label} accessibilityRole="button" accessibilityState={active === undefined ? undefined : { selected: active }} onPress={() => { tap(); onPress?.(); }} hitSlop={6} scaleTo={0.9}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon size={size * 0.46} color={fg} strokeWidth={2.1} />
+      <Icon size={size * 0.46} color={fg} strokeWidth={2.1} fill={active ? fg : 'none'} />
       {dot && <View style={{ position: 'absolute', top: size * 0.22, right: size * 0.24, width: 7, height: 7, borderRadius: 4, backgroundColor: C.down, borderWidth: 1.5, borderColor: '#fff' }} />}
     </Spring>
   );

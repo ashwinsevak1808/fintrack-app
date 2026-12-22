@@ -154,7 +154,8 @@ export function HomeScreen({ navigation }: any) {
           </Pressable>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', paddingTop: 10 }}>
+      <Pressable onPress={() => { tap(); navigation.navigate('Insights'); }} accessibilityRole="button" accessibilityLabel="Insights"
+        style={({ pressed }) => ({ flexDirection: 'row', marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', paddingTop: 10, opacity: pressed ? 0.75 : 1 })}>
         {([['In', rs(plan.income), ArrowDownLeft], ['Out', rs(plan.spent), ArrowUpRight], ['Kept', `${savedPct}%`, TrendingUp]] as [string, string, LucideIcon][]).map(([l, v, I], i) => (
           <View key={l} style={{ flex: 1, minWidth: 0, paddingHorizontal: i ? 12 : 2, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -164,7 +165,7 @@ export function HomeScreen({ navigation }: any) {
             <View style={{ marginTop: 3 }}><Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff' }}>{i < 2 ? compactOr(v, i === 0 ? plan.income : plan.spent) : v}</Amt></View>
           </View>
         ))}
-      </View>
+      </Pressable>
     </View>
   );
 
@@ -264,7 +265,7 @@ export function HomeScreen({ navigation }: any) {
 
         {cumul.some((v) => v > 0) && (
           <>
-            <Section title="Spending pace" />
+            <Section title="Spending pace" action="Insights" onAction={() => navigation.navigate('Insights')} />
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <View>

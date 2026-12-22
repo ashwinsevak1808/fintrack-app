@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Allocation, BankAccount, BankCard, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem } from './types';
+import { Allocation, BankAccount, BankCard, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem, WatchItem } from './types';
 import { DEFAULT_NOTIF, DEFAULT_PROFILE } from './data/seed';
 import { monthKey, todayISO, uid } from './lib/format';
 import { secureDel, secureSet, vaultKey } from './lib/secure';
@@ -27,7 +27,8 @@ export interface Data {
   recent: string[];                                   // recent searches
   bio: boolean;
   dismissed: string[];
-  seen?: string[];                                    // SMS / statement lines already imported, so they never come in twice
+  seen?: string[];
+  watch?: WatchItem[];                                // stocks and funds you follow                                    // SMS / statement lines already imported, so they never come in twice
 }
 
 const thisMonth = () => monthKey(todayISO());
@@ -98,6 +99,7 @@ interface Store extends Data {
   removeId: (id: string) => void;
   saveInvest: (i: Investment) => void;
   removeInvest: (id: string) => void;
+  toggleWatch: (w: WatchItem) => void;
   setProfile: (p: Profile) => void;
   setNotif: (n: NotifSettings) => void;
   pushRecent: (q: string) => void;
@@ -215,6 +217,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     removeId: (id) => update((d) => ({ ...d, ids: d.ids.filter((x) => x.id !== id) })),
     saveInvest: (i) => update((d) => ({ ...d, investments: upsert(d.investments, i) })),
     removeInvest: (id) => update((d) => ({ ...d, investments: d.investments.filter((x) => x.id !== id) })),
+    toggleWatch: (w) => update((d) => { const l = d.watch ?? []; return { ...d, watch: l.some((x) => x.id === w.id) ? l.filter((x) => x.id !== w.id) : [...l, w] }; }),
     setProfile: (p) => update((d) => ({ ...d, profile: p })),
     setNotif: (n) => update((d) => ({ ...d, notif: n })),
     pushRecent: (q) => update((d) => ({ ...d, recent: [q, ...d.recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 6) })),

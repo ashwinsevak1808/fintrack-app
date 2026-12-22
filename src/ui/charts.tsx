@@ -207,8 +207,10 @@ export function BarChart({ data, colors, names, height = 160, average = true }: 
   data: { label: string; values: number[] }[]; colors: string[]; names: string[]; height?: number; average?: boolean;
 }) {
   const { hidden } = useStore();
-  const [hot, setHot] = useState<number>(data.length - 1);
-  useEffect(() => setHot(data.length - 1), [data.length]);
+  // Start on the latest column that has money in it, so the chart never opens on an empty bar.
+  const lastFilled = () => { for (let i = data.length - 1; i >= 0; i--) if (data[i].values.some((v) => v > 0)) return i; return data.length - 1; };
+  const [hot, setHot] = useState<number>(lastFilled);
+  useEffect(() => setHot(lastFilled()), [data.length, data.map((d) => d.values.join(',')).join('|')]);
   const raw = Math.max(0, ...data.flatMap((d) => d.values));
   if (!raw) return <EmptyChart height={height + 40} />;
   const top = niceMax(raw * 1.1);

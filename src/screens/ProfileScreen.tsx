@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet } from 'lucide-react-native';
+import { Bell, EyeOff, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
 import { ageFrom, fmtDay, initials, uid } from '../lib/format';
@@ -86,9 +86,13 @@ export function ProfileScreen({ navigation }: any) {
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Wallet} size={36} square />} title="Banks, cards & UPI" sub={`${s.accounts.filter((a) => !a.archived).length} accounts · ${s.cards.length} cards · ${s.ids.length} IDs`} chevron onPress={() => navigation.navigate('Wallet')} />
         <Divider inset={48} />
-        <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="Daily, month start and end, salary" chevron onPress={() => navigation.navigate('Notifications')} />
+        <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="SIPs, card bills, weekly summary and more" chevron onPress={() => navigation.navigate('Notifications')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Bank SMS, statement PDF or CSV" chevron onPress={() => navigation.navigate('Import')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={FileDown} size={36} square />} title="PDF report" sub="Week, month, FY or all time, with every bank" chevron onPress={() => navigation.navigate('Report')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={CandlestickChart} size={36} square />} title="Markets" sub="Stocks and mutual funds, live" chevron onPress={() => navigation.navigate('Markets')} />
       </Card>
 
       <Section title="Vault" action="Add" onAction={() => setAdding(true)} />

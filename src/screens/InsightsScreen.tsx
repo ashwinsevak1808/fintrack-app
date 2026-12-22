@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, FileDown } from 'lucide-react-native';
 import { CatId } from '../types';
 import { CATS } from '../data/seed';
 import { C, F } from '../theme';
@@ -13,6 +13,8 @@ import { Amt, Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, Under
 import { Glow } from '../ui/brand';
 import { BarChart, Donut, Legend, LineChart } from '../ui/charts';
 import { MonthFilter } from '../ui/parts';
+import { MoneyTree } from '../ui/tree';
+import { buildTree } from '../lib/tree';
 
 const SHADES = ['#1F2D66', '#5B6FB4', '#9FB0E3', '#2E3F86', '#7E90CC', '#545C78', '#B9C5EC', '#3A4E93'];
 type Kind = 'month' | 'fy' | 'life';
@@ -53,7 +55,7 @@ export function InsightsScreen({ navigation }: any) {
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <Header title="Insights" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
-          right={<MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />} />
+          right={<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} /><IconBtn Icon={FileDown} label="PDF report" onPress={() => navigation.navigate('Report')} /></View>} />
         <UnderlineTabs value={kind} onChange={setKind} items={[['month', 'Month'], ['fy', 'Financial year'], ['life', 'All time']]} />
 
         <Rise>
@@ -128,6 +130,15 @@ export function InsightsScreen({ navigation }: any) {
                   </Pressable>
                 ))}
               </View>
+            </Card>
+          </>
+        )}
+
+        {tx.length > 0 && (
+          <>
+            <Section title="Money tree" />
+            <Card pad={0} style={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+              <MoneyTree nodes={buildTree(tx, s.accounts, s.allocs)} onEntry={(id) => navigation.navigate('Activity', { focus: id })} />
             </Card>
           </>
         )}

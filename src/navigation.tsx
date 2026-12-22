@@ -20,6 +20,8 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { EditProfileScreen } from './screens/EditProfileScreen';
 import { NotificationsScreen } from './screens/NotificationsScreen';
 import { InvestmentsScreen } from './screens/InvestmentsScreen';
+import { MarketsScreen, QuoteScreen } from './screens/MarketsScreen';
+import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { AllocationScreen } from './screens/AllocationScreen';
 import { EditAllocScreen } from './screens/EditAllocScreen';
@@ -119,12 +121,12 @@ function Tabs() {
 
 // Keeps the phone's reminder schedule in step with settings and data.
 function ReminderSync() {
-  const { notif, profile, loans, cards, months, ready } = useStore();
+  const { notif, profile, loans, cards, months, investments, tx, allocs, ready } = useStore();
   useEffect(() => {
     if (!ready) return;
-    const t = setTimeout(() => { syncSchedule({ notif, profile, loans, cards, months }).catch(() => {}); }, 800);
+    const t = setTimeout(() => { syncSchedule({ notif, profile, loans, cards, months, investments, tx, allocs }).catch(() => {}); }, 1500);
     return () => clearTimeout(t);
-  }, [ready, notif, profile, loans, cards, months]);
+  }, [ready, notif, profile, loans, cards, months, investments, tx, allocs]);
   return null;
 }
 
@@ -147,6 +149,9 @@ export function AppNavigator() {
         <Stack.Screen name="EditProfile" component={EditProfileScreen} options={sheet} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Investments" component={InvestmentsScreen} />
+        <Stack.Screen name="Markets" component={MarketsScreen} />
+        <Stack.Screen name="Quote" component={QuoteScreen} />
+        <Stack.Screen name="Report" component={ReportScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Allocation" component={AllocationScreen} />
         <Stack.Screen name="EditAlloc" component={EditAllocScreen} options={sheet} />
