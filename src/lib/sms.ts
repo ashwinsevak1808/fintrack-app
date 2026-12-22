@@ -76,6 +76,7 @@ export function senderBank(address: string, body = ''): string | null {
   if (/^\+?\d{10,}$/.test(address.replace(/\s/g, ''))) return null;
   const hit = SENDERS.find(([re]) => re.test(code))?.[1];
   if (hit) return hit;
+  if (address === 'PASTE') return BODY_BANKS.find(([re]) => re.test(body))?.[1] ?? (/(a\/c|acct|account|card|upi)/i.test(body) ? 'Bank' : null);
   if (/^[A-Z]{2}-?[A-Z0-9]{4,8}/i.test(address)) return BODY_BANKS.find(([re]) => re.test(body))?.[1] ?? null;
   return null;
 }
@@ -265,4 +266,20 @@ export function parseAll(list: { id: string; address: string; body: string; date
     out.push(p);
   }
   return out;
+}
+
+// Messages pasted or shared by hand: one per paragraph (or per line when there are no blank lines).
+// The bank comes from the text itself, and the date from the text when it has one.
+const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+export function parsePasted(text: string): ParsedSms[] {
+  const clean = text.replace(/\r/g, '').trim();
+  if (!clean) return [];
+  const blocks = /\n\s*\n/.test(clean) ? clean.split(/\n\s*\n/) : clean.split('\n');
+  const now = Date.now();
+  const list = blocks.map((b) => b.replace(/\s+/g, ' ').trim()).filter((b) => b.length > 20).map((body) => {
+    const d = parseDate(body);
+    const t = d ? Date.parse(d + 'T12:00:00') : NaN;
+    return { id: `p${hash(body)}`, address: 'PASTE', body, date: isFinite(t) && t <= now + 864e5 ? Math.min(t, now) : now };
+  });
+  return parseAll(list);
 }

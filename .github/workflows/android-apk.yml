@@ -52,6 +52,17 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "out/FinTrack-${GITHUB_RUN_NUMBER}.apk"
           ls -la out
 
+      # Same app plus permission to read the SMS inbox. Kept separate because Google Play Protect
+      # blocks sideloaded apps that ask for SMS access; this one installs only with Play Protect paused.
+      - name: Build SMS-reading APK
+        working-directory: android
+        run: |
+          sed -i '0,/<uses-permission/s//<uses-permission android:name="android.permission.READ_SMS"\/>\n  <uses-permission/' app/src/main/AndroidManifest.xml
+          grep -c READ_SMS app/src/main/AndroidManifest.xml
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk "../out/FinTrack-${GITHUB_RUN_NUMBER}-sms.apk"
+          ls -la ../out
+
       - uses: actions/upload-artifact@v4
         with:
           name: FinTrack-${{ github.run_number }}
@@ -67,6 +78,6 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest out/*.apk \
             --title "FinTrack build ${GITHUB_RUN_NUMBER}" \
-            --notes "Built from ${GITHUB_SHA::7}. Open this page on your Android phone, download the APK and install it (allow installs from your browser when asked)." \
+            --notes "Built from ${GITHUB_SHA::7}. FinTrack-${GITHUB_RUN_NUMBER}.apk is the one to install. FinTrack-${GITHUB_RUN_NUMBER}-sms.apk can also read bank SMS from the inbox, but Google Play Protect blocks it unless you pause Play Protect while installing." \
             --target "${GITHUB_SHA}" \
             --latest

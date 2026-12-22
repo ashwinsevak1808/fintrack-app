@@ -20,6 +20,17 @@ class FinReaderModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FinReader")
 
+    // True only in the build that lists READ_SMS in its manifest (the separate "-sms" APK).
+    Function("smsDeclared") {
+      val ctx = appContext.reactContext ?: return@Function false
+      try {
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS)
+        info.requestedPermissions?.contains(Manifest.permission.READ_SMS) == true
+      } catch (e: Exception) {
+        false
+      }
+    }
+
     Function("hasSmsPermission") {
       val ctx = appContext.reactContext ?: return@Function false
       ctx.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED

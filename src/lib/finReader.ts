@@ -7,12 +7,15 @@ export interface PdfLine { text: string; x: number; y: number; r: number; h: num
 export interface PdfPage { page: number; lines: PdfLine[] }
 
 const Native = requireOptionalNativeModule<{
+  smsDeclared?(): boolean;
   hasSmsPermission(): boolean;
   readSms(since: number, limit: number): Promise<RawSms[]>;
   pdfLines(uri: string, maxPages: number): Promise<PdfPage[]>;
 }>('FinReader');
 
-export const canReadSms = Platform.OS === 'android' && !!Native;
+// The regular APK leaves SMS out (Play Protect blocks sideloaded apps that ask for it); the "-sms" APK has it.
+export const canReadSms = Platform.OS === 'android' && !!Native && (() => { try { return !!Native!.smsDeclared?.(); } catch { return false; } })();
+export const isAndroidApp = Platform.OS === 'android' && !!Native;
 export const canReadPdf = Platform.OS === 'android' && !!Native;
 
 export async function askSmsPermission(): Promise<'granted' | 'denied' | 'blocked'> {

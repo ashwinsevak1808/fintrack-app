@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { FileSpreadsheet, FileText, MessageSquareText, ShieldCheck } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { ClipboardPaste, FileSpreadsheet, FileText, MessageSquareText, ShieldCheck } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F } from '../theme';
-import { Button, Card, Chip, Header, IconCircle, Pill, Screen, T } from '../ui/kit';
+import { Button, Card, Chip, Field, Header, IconCircle, Pill, Screen, Sheet, T } from '../ui/kit';
 import { useStore } from '../store';
-import { askSmsPermission, canReadPdf, canReadSms, pdfLines, readSms } from '../lib/finReader';
-import { parseAll } from '../lib/sms';
+import { askSmsPermission, canReadPdf, canReadSms, isAndroidApp, pdfLines, readSms } from '../lib/finReader';
+import { parseAll, parsePasted } from '../lib/sms';
 import { parseCsv, parseStatement } from '../lib/statement';
 import { Candidate, fromRows, fromSms } from '../lib/importer';
 import { fyStartYear, todayISO } from '../lib/format';
@@ -25,6 +26,21 @@ export function ImportScreen({ navigation }: any) {
   const [msg, setMsg] = useState<{ text: string; settings?: boolean } | null>(null);
   const seen = new Set(s.seen ?? []);
   const smsDone = (s.seen ?? []).filter((k) => k.startsWith('sms_')).length;
+  const [paste, setPaste] = useState(false);
+  const [text, setText] = useState('');
+
+  // Works in every build: copy bank SMS in your Messages app and paste them here.
+  const goPaste = () => {
+    const { items, cards } = fromSms(parsePasted(text));
+    const fresh = items.filter((c) => !seen.has(c.key));
+    if (!fresh.length && !cards.length) {
+      setMsg({ text: items.length ? 'These messages are already imported.' : 'No bank debit or credit alerts found in the pasted text. Paste the whole message, with the amount and account or card digits.' });
+      setPaste(false);
+      return;
+    }
+    setPaste(false); setText('');
+    navigation.navigate('ImportReview', { source: 'sms', items: fresh, cards, skipped: items.length - fresh.length });
+  };
 
   const goSms = async () => {
     setMsg(null);
@@ -112,7 +128,11 @@ export function ImportScreen({ navigation }: any) {
             </View>
             {canReadSms
               ? <Button title={busy === 'sms' ? 'Reading…' : 'Read bank SMS'} disabled={!!busy} onPress={goSms} />
-              : <T v="caption">Works in the Android app; not in this preview.</T>}
+              : <T v="caption" style={{ marginBottom: 10 }}>{isAndroidApp
+                ? 'Google Play Protect blocks apps from outside the Play Store that read SMS, so this version can’t read your inbox. Paste the messages instead: in Messages, long-press an alert, copy, and paste here. Several at once is fine.'
+                : 'Reading the inbox works in the Android app. You can paste messages here.'}</T>}
+            <Button title="Paste bank SMS" kind={canReadSms ? 'tonal' : 'primary'} Icon={ClipboardPaste} size={canReadSms ? 'md' : 'lg'} style={canReadSms ? { marginTop: 10 } : undefined}
+              onPress={async () => { setMsg(null); try { const c = await Clipboard.getStringAsync(); if (c && /(rs\.?|inr|₹)\s*\d/i.test(c)) setText(c); } catch {} setPaste(true); }} />
           </>
         ), smsDone ? `${smsDone} imported` : undefined)}
 
@@ -133,6 +153,14 @@ export function ImportScreen({ navigation }: any) {
           </View>
         )}
       </View>
+      <Sheet visible={paste} onClose={() => setPaste(false)} title="Paste bank SMS" sub="One or more messages, a blank line between each"
+        footer={<Button title="Read messages" size="md" disabled={text.trim().length < 20} onPress={goPaste} />}>
+        <Field label="Messages" value={text} onChangeText={setText} multiline placeholder="Rs.450.00 debited from A/c XX4321 on 05-03-25 to SWIGGY…" />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+          <Button title="Paste from clipboard" kind="tonal" size="sm" Icon={ClipboardPaste} onPress={async () => { const c = await Clipboard.getStringAsync(); if (c) setText((t) => (t.trim() ? `${t.trim()}\n\n${c}` : c)); }} />
+          {text ? <Button title="Clear" kind="ghost" size="sm" onPress={() => setText('')} /> : null}
+        </View>
+      </Sheet>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: C.mist }}>
         <ShieldCheck size={18} color={C.navy} strokeWidth={2.3} />
         <T v="caption" style={{ color: C.ink2, flex: 1 }}>Messages and files are read on this phone only. Nothing is uploaded, and a picked file is removed from the app’s cache once read.</T>

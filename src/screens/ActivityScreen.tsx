@@ -127,7 +127,6 @@ export function ActivityScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
           <IconBtn Icon={Search} label="Search" onPress={() => navigation.navigate('Search')} />
-          <IconBtn Icon={ListChecks} label="Select entries" onPress={() => setSel(new Set())} />
           <FilterBtn count={activeCount} onPress={() => { setDraft(f); setSheet(true); }} />
         </View>
       } />
@@ -153,6 +152,11 @@ export function ActivityScreen({ navigation, route }: any) {
           <T v="caption">Spent</T>
           <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }}>−{rs(tout)}</Amt>
         </View>
+        <Pressable onPress={() => setSel(new Set())} accessibilityRole="button" accessibilityLabel="Select entries"
+          style={({ pressed }) => ({ width: 56, borderRadius: 14, backgroundColor: pressed ? C.mist : C.surface, alignItems: 'center', justifyContent: 'center', gap: 3 })}>
+          <ListChecks size={18} color={C.navy} strokeWidth={2.3} />
+          <Text style={{ fontFamily: F.bold, fontSize: 10.5, color: C.navy }}>Select</Text>
+        </Pressable>
       </View>
     </View>
   );
