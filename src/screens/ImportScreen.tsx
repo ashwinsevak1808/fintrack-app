@@ -29,22 +29,21 @@ export function ImportScreen({ navigation }: any) {
   const [pickFrom, setPickFrom] = useState(false);
   const [busy, setBusy] = useState<'sms' | 'file' | null>(null);
   const [msg, setMsg] = useState<{ text: string; settings?: boolean } | null>(null);
-  const seen = new Set(s.seen ?? []);
-  const smsDone = (s.seen ?? []).filter((k) => k.startsWith('sms_')).length;
+  const smsDone = s.tx.filter((t) => t.id.startsWith('sms_')).length;
   const [paste, setPaste] = useState(false);
   const [text, setText] = useState('');
 
   // Works in every build: copy bank SMS in your Messages app and paste them here.
   const goPaste = () => {
     const { items, cards } = fromSms(parsePasted(text));
-    const fresh = items.filter((c) => !seen.has(c.key));
-    if (!fresh.length && !cards.length) {
-      setMsg({ text: items.length ? 'These messages are already imported.' : 'No bank debit or credit alerts found in the pasted text. Paste the whole message, with the amount and account or card digits.' });
+    if (!items.length && !cards.length) {
+      setMsg({ text: 'No bank debit or credit alerts found in the pasted text. Paste the whole message, with the amount and account or card digits.' });
       setPaste(false);
       return;
     }
     setPaste(false); setText('');
-    navigation.navigate('ImportReview', { source: 'sms', items: fresh, cards, skipped: items.length - fresh.length });
+    // Everything found is shown; ones already in your entries are marked on the review screen.
+    navigation.navigate('ImportReview', { source: 'sms', items, cards });
   };
 
   const goSms = async () => {
@@ -60,11 +59,10 @@ export function ImportScreen({ navigation }: any) {
     try {
       const raw = await readSms(sinceOf(span, from));
       const { items, cards } = fromSms(parseAll(raw));
-      const fresh = items.filter((c) => !seen.has(c.key));
-      if (!fresh.length && !cards.length) {
-        setMsg({ text: items.length ? 'Everything from bank SMS in this period is already imported.' : `Looked at ${raw.length} messages; none were bank debit or credit alerts.` });
+      if (!items.length && !cards.length) {
+        setMsg({ text: `Looked at ${raw.length} messages; none were bank debit or credit alerts.` });
       } else {
-        navigation.navigate('ImportReview', { source: 'sms', items: fresh, cards, skipped: items.length - fresh.length, scanned: raw.length });
+        navigation.navigate('ImportReview', { source: 'sms', items, cards, scanned: raw.length });
       }
     } catch (e: any) {
       setMsg({ text: e?.message ?? 'Could not read SMS.' });
@@ -94,9 +92,7 @@ export function ImportScreen({ navigation }: any) {
         items = fromRows(parseCsv(text), 'csv');
         if (!items.length) { setMsg({ text: 'No rows found. The sheet needs a header row with Date, Description and Amount (or Debit and Credit) columns.' }); return; }
       }
-      const fresh = items.filter((c) => !seen.has(c.key));
-      if (!fresh.length) setMsg({ text: 'Every row in this file is already imported.' });
-      else navigation.navigate('ImportReview', { source: isPdf ? 'pdf' : 'csv', items: fresh, cards: [], skipped: items.length - fresh.length, file: f.name });
+      navigation.navigate('ImportReview', { source: isPdf ? 'pdf' : 'csv', items, cards: [], file: f.name });
     } catch (e: any) {
       setMsg({ text: e?.code === 'E_PASSWORD' ? 'This PDF has a password. Open it once, save or print it as a new PDF without the password, then pick that copy.' : e?.message ?? 'Could not read this file.' });
     } finally {

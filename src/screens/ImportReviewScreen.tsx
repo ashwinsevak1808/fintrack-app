@@ -20,10 +20,15 @@ type Tab = 'all' | 'out' | 'in' | 'card';
 export function ImportReviewScreen({ navigation, route }: any) {
   const s = useStore();
   const rs = useRupees();
-  const { source, cards: cardUps = [], skipped = 0, file } = route.params as { source: 'sms' | 'pdf' | 'csv'; items: Candidate[]; cards: CardUpdate[]; skipped?: number; file?: string };
-  const [items, setItems] = useState<Candidate[]>(() => [...(route.params.items as Candidate[])].sort((a, b) => b.date.localeCompare(a.date)));
-  const dupes = useMemo(() => new Set(items.filter((c) => looksAdded(c, s.tx)).map((c) => c.key)), []);
-  const [on, setOn] = useState<Set<string>>(() => new Set(items.filter((c) => !c.billpay && !dupes.has(c.key)).map((c) => c.key)));
+  const { source, cards: cardUps = [], file } = route.params as { source: 'sms' | 'pdf' | 'csv'; items: Candidate[]; cards: CardUpdate[]; file?: string };
+  // Already in your entries (imported before and not deleted): shown, marked, and never imported twice.
+  const added = useMemo(() => { const ids = new Set(s.tx.map((t) => t.id)); return new Set((route.params.items as Candidate[]).filter((c) => ids.has(c.key)).map((c) => c.key)); }, []);
+  // Reviewed before but left unticked, or deleted after importing: shown again, unticked.
+  const before = useMemo(() => new Set((s.seen ?? []).filter((k) => !added.has(k))), []);
+  const [items, setItems] = useState<Candidate[]>(() => [...(route.params.items as Candidate[])].sort((a, b) => (added.has(a.key) ? 1 : 0) - (added.has(b.key) ? 1 : 0) || b.date.localeCompare(a.date)));
+  const dupes = useMemo(() => new Set(items.filter((c) => !added.has(c.key) && looksAdded(c, s.tx)).map((c) => c.key)), []);
+  const [on, setOn] = useState<Set<string>>(() => new Set(items.filter((c) => !added.has(c.key) && !before.has(c.key) && !c.billpay && !dupes.has(c.key)).map((c) => c.key)));
+  const [hideAdded, setHideAdded] = useState(false);
   const [tab, setTab] = useState<Tab>('all');
   const live = s.accounts.filter((a) => !a.archived);
 
@@ -51,16 +56,18 @@ export function ImportReviewScreen({ navigation, route }: any) {
   const [pickAlloc, setPickAlloc] = useState(false);
   const [edit, setEdit] = useState<Candidate | null>(null);
 
-  const list = items.filter((c) => tab === 'all' || (tab === 'card' ? c.via === 'card' : c.dir === tab));
+  const list = items.filter((c) => (!hideAdded || !added.has(c.key)) && (tab === 'all' || (tab === 'card' ? c.via === 'card' : c.dir === tab)));
+  const pickable = list.filter((c) => !added.has(c.key));
+  const nNew = items.length - added.size;
   const nCard = items.filter((c) => c.via === 'card').length;
   const chosen = items.filter((c) => on.has(c.key));
   const tin = chosen.filter((c) => c.dir === 'in').reduce((x, c) => x + c.amount, 0);
   const tout = chosen.filter((c) => c.dir === 'out').reduce((x, c) => x + c.amount, 0);
-  const allOn = list.length > 0 && list.every((c) => on.has(c.key));
+  const allOn = pickable.length > 0 && pickable.every((c) => on.has(c.key));
   const missing = groups.filter((g) => !map[g.key] && items.some((c) => groupKey(c) === g.key && on.has(c.key)));
   const changedCards = applyCardUpdates(s.cards, cardUps);
 
-  const toggle = (k: string) => setOn((cur) => { const n = new Set(cur); n.has(k) ? n.delete(k) : n.add(k); return n; });
+  const toggle = (k: string) => !added.has(k) && setOn((cur) => { const n = new Set(cur); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const accName = (id?: string) => s.accounts.find((a) => a.id === id)?.name;
   const srcLabel = (g: { bank?: string; card: boolean; last4?: string }) => `${g.bank ?? (source === 'csv' ? 'Sheet' : 'Statement')}${g.card ? ' card' : ''}${g.last4 ? ` ••${g.last4}` : ''}`;
 
@@ -96,7 +103,15 @@ export function ImportReviewScreen({ navigation, route }: any) {
           <Amt style={{ fontFamily: F.bold, fontSize: 15.5, color: C.ink, marginTop: 2 }}>−{rs(tout)}</Amt>
         </View>
       </View>
-      {skipped > 0 && <T v="caption" style={{ marginTop: 10 }}>{skipped} already imported earlier and left out.</T>}
+      {added.size > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: C.upBg }}>
+          <Check size={16} color={C.up} strokeWidth={2.8} />
+          <Text style={{ flex: 1, fontFamily: F.semi, fontSize: 12.5, color: C.ink2 }}>
+            {nNew ? `${nNew} new · ` : 'Nothing new · '}{added.size} already added, shown at the bottom and left out.
+          </Text>
+          <Pressable hitSlop={8} onPress={() => setHideAdded((h) => !h)}><Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>{hideAdded ? 'Show' : 'Hide'}</Text></Pressable>
+        </View>
+      )}
 
       {groups.length > 0 && (
         <View style={{ marginTop: 16, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
@@ -157,9 +172,9 @@ export function ImportReviewScreen({ navigation, route }: any) {
       <UnderlineTabs value={tab} onChange={setTab} style={{ marginTop: 16 }}
         items={[['all', 'All', items.length], ['out', 'Spent', items.filter((c) => c.dir === 'out').length], ['in', 'Received', items.filter((c) => c.dir === 'in').length], ...(nCard ? [['card', 'Cards', nCard] as [Tab, string, number]] : [])]} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, marginBottom: 8 }}>
-        <T v="caption" style={{ flex: 1 }}>{chosen.length} of {items.length} picked · tap the amount to edit</T>
+        <T v="caption" style={{ flex: 1 }}>{chosen.length} of {nNew} new picked · tap the amount to edit</T>
         <Chip label={allOn ? 'Clear' : 'Select all'} Icon={CheckCheck} on={allOn}
-          onPress={() => setOn((cur) => { const n = new Set(cur); list.forEach((c) => (allOn ? n.delete(c.key) : n.add(c.key))); return n; })} />
+          onPress={() => setOn((cur) => { const n = new Set(cur); pickable.forEach((c) => (allOn ? n.delete(c.key) : n.add(c.key))); return n; })} />
       </View>
     </View>
   );
@@ -176,15 +191,16 @@ export function ImportReviewScreen({ navigation, route }: any) {
           renderItem={({ item: c, index }) => {
             const sel = on.has(c.key);
             const Icon = CAT_ICON[c.cat];
-            const flag = c.billpay ? 'Card bill: card spends already count' : dupes.has(c.key) ? 'Looks already added' : null;
+            const done = added.has(c.key);
+            const flag = done ? null : c.billpay ? 'Card bill: card spends already count' : dupes.has(c.key) ? 'Looks already added by hand' : before.has(c.key) ? 'Left out or deleted last time' : null;
             return (
-              <Pressable onPress={() => toggle(c.key)} onLongPress={() => setEdit(c)} delayLongPress={300}
+              <Pressable onPress={() => toggle(c.key)} onLongPress={done ? undefined : () => setEdit(c)} delayLongPress={300} accessibilityState={{ checked: sel, disabled: done }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 14, backgroundColor: C.surface,
                   borderTopLeftRadius: index === 0 ? 14 : 0, borderTopRightRadius: index === 0 ? 14 : 0,
                   borderBottomLeftRadius: index === list.length - 1 ? 14 : 0, borderBottomRightRadius: index === list.length - 1 ? 14 : 0,
                   borderTopWidth: index ? 1 : 0, borderTopColor: C.line }}>
-                <View style={{ width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? C.navy : 'transparent', borderWidth: sel ? 0 : 2, borderColor: '#B5BDD0' }}>
-                  {sel && <Check size={14} color="#fff" strokeWidth={3} />}
+                <View style={{ width: 22, height: 22, borderRadius: done ? 11 : 6, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? C.upBg : sel ? C.navy : 'transparent', borderWidth: sel || done ? 0 : 2, borderColor: '#B5BDD0' }}>
+                  {done ? <Check size={13} color={C.up} strokeWidth={3} /> : sel && <Check size={14} color="#fff" strokeWidth={3} />}
                 </View>
                 <View style={{ flex: 1, minWidth: 0, opacity: sel ? 1 : 0.55 }}>
                   <Text style={{ fontFamily: F.semi, fontSize: 14.5, color: C.ink }} numberOfLines={1}>{c.title}</Text>
@@ -192,6 +208,7 @@ export function ImportReviewScreen({ navigation, route }: any) {
                     <Icon size={12} color={C.ink3} strokeWidth={2.3} />
                     <Text style={{ fontFamily: F.semi, fontSize: 12, color: C.ink3, flexShrink: 1 }} numberOfLines={1}>{[fmtDay(c.date), c.time ? fmtTime(c.time) : '', CATS[c.cat].name, rowAcc[c.key] ? `→ ${accName(rowAcc[c.key])}` : c.via === 'card' ? `${c.bank ?? ''} card${c.last4 ? ` ••${c.last4}` : ''}` : c.bank ?? '', (rowAlloc[c.key] ?? alloc) && c.dir === 'out' ? s.allocs.find((a) => a.id === (rowAlloc[c.key] ?? alloc))?.name ?? '' : ''].filter(Boolean).join(' · ')}</Text>
                   </View>
+                  {done && <Text style={{ fontFamily: F.bold, fontSize: 11, color: C.up, marginTop: 3 }}>Already added</Text>}
                   {flag && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
                       <AlertTriangle size={11} color={C.warn} strokeWidth={2.5} />
