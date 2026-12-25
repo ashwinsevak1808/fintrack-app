@@ -27,6 +27,7 @@ export function EditProfileScreen({ navigation }: any) {
   const [employer, setEmployer] = useState(p.employer);
   const [city, setCity] = useState(p.city);
   const [salaryDay, setSalaryDay] = useState(p.salaryDay ? String(p.salaryDay) : '');
+  const [salary, setSalary] = useState(p.salary ? String(p.salary) : '');
   const [goal, setGoal] = useState(p.goalPct);
   const [tried, setTried] = useState(false);
 
@@ -44,7 +45,7 @@ export function EditProfileScreen({ navigation }: any) {
     if (bad) return;
     s.setProfile({
       name: name.trim(), dob: dobIso || '', phone: phone.replace(/\s/g, ''), email: email.trim(), occupation: occupation.trim(),
-      employer: employer.trim(), city: city.trim(), salaryDay: salaryDay ? +salaryDay : 0, goalPct: goal,
+      employer: employer.trim(), city: city.trim(), salaryDay: salaryDay ? +salaryDay : 0, salary: salary ? +salary : undefined, goalPct: goal,
     });
     thud();
     navigation.goBack();
@@ -82,6 +83,7 @@ export function EditProfileScreen({ navigation }: any) {
           <Card style={{ gap: 18 }}>
             <Field label="Occupation" value={occupation} placeholder="e.g. Software engineer" onChangeText={setOccupation} />
             <Field label="Employer or business" value={employer} onChangeText={setEmployer} />
+            <Field label="Monthly salary (take-home)" value={salary} onChangeText={(v) => setSalary(v.replace(/\D/g, '').slice(0, 9))} numeric prefix="₹" placeholder="0" hint="Allocations are checked against this" />
             <Field label="Salary usually arrives on" value={salaryDay} keyboard="number-pad" maxLength={2} placeholder="Day of month" hint="Used for the salary-day reminder"
               onChangeText={(v) => setSalaryDay(v.replace(/\D/g, ''))} error={e('day')} />
             <View>

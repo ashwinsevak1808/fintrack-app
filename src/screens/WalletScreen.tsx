@@ -5,7 +5,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, CreditCard, Keybo
 import { BankCard, IdKind, PayId } from '../types';
 import { ID_KINDS } from '../data/seed';
 import { C, F, float, shadow } from '../theme';
-import { accountMonth, cardDue, cardOwed, unpaidCardTx } from '../lib/calc';
+import { accountMonth, cardOwed, needsLimit, unpaidCardTx } from '../lib/calc';
 import { compact, fmtDay, monthLabel, uid } from '../lib/format';
 import { useStore } from '../store';
 import { Button, Card, Chip, Divider, Empty, Field, IconBtn, IconCircle, Label, Screen, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
@@ -102,7 +102,7 @@ function Wallet({ cards, onEdit, onRemove, onOpen }: { cards: BankCard[]; onEdit
           <Card style={{ marginTop: 16 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
               <View>
-                <T v="caption">{linked ? 'Spent on it, not paid yet' : 'Due on this card'}</T>
+                <T v="caption">{c.limit && c.available !== undefined ? 'You owe now' : linked && c.outstanding === undefined ? 'Spent on it, not paid yet' : 'Due on this card'}</T>
                 <Text style={{ fontFamily: F.bold, fontSize: 24, color: due ? C.ink : C.up, letterSpacing: -0.6, marginTop: 2 }}>{rs(due)}</Text>
               </View>
               {c.dueDate ? <View style={{ alignItems: 'flex-end' }}><T v="caption">Pay by</T><Text style={{ fontFamily: F.bold, fontSize: 14, color: c.dueDate < new Date().toISOString().slice(0, 10) && due ? C.down : C.ink }}>{fmtDay(c.dueDate)}</Text></View> : null}
@@ -110,7 +110,7 @@ function Wallet({ cards, onEdit, onRemove, onOpen }: { cards: BankCard[]; onEdit
             {lim > 0 && (
               <>
                 <View style={{ height: 8, borderRadius: 4, backgroundColor: C.mist, marginTop: 12, overflow: 'hidden' }}>
-                  <View style={{ width: `${Math.max(2, used * 100)}%`, height: 8, borderRadius: 4, backgroundColor: used > 0.75 ? C.down : C.navy }} />
+                  <View style={{ width: `${Math.max(2, used * 100)}%`, height: 8, borderRadius: 4, backgroundColor: C.navy }} />
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
                   <T v="caption">{Math.round(used * 100)}% of {compact(lim, s.hidden)} used</T>
@@ -118,9 +118,15 @@ function Wallet({ cards, onEdit, onRemove, onOpen }: { cards: BankCard[]; onEdit
                 </View>
               </>
             )}
-            {linked && c.outstanding !== undefined ? <T v="caption" style={{ marginTop: 6 }}>Bank's last statement: {rs(cardDue(c))}</T> : null}
+            {c.outstanding !== undefined && c.statementAt ? <T v="caption" style={{ marginTop: 6 }}>Last statement: {rs(c.outstanding)} on {fmtDay(c.statementAt.slice(0, 10))}</T> : null}
+            {needsLimit(c) ? (
+              <Pressable onPress={() => onEdit(c)} style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: C.mist }}>
+                <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.navy }}>Add the card's credit limit for an exact balance</Text>
+                <T v="caption">SMS give the available limit ({rs(c.available ?? 0)}); limit minus that is what you owe.</T>
+              </Pressable>
+            ) : null}
             {c.minDue ? <T v="caption" style={{ marginTop: 6 }}>Minimum due {rs(c.minDue)}</T> : null}
-            {c.synced ? <T v="caption" style={{ marginTop: 6 }}>From bank SMS, {fmtDay(c.synced.slice(0, 10))}</T> : null}
+            {c.availableAt ? <T v="caption" style={{ marginTop: 6 }}>Available limit from bank SMS, {fmtDay(c.availableAt.slice(0, 10))}</T> : null}
           </Card>
         );
       })() : null}

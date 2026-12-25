@@ -1,8 +1,9 @@
 import type { ColorKey } from './theme';
 
 export type CatId =
-  | 'family' | 'emi' | 'utility' | 'invest' | 'other'
-  | 'salary' | 'business' | 'refund' | 'opening' | 'transfer';
+  | 'groceries' | 'dining' | 'fuel' | 'utility' | 'shopping' | 'travel' | 'health' | 'education' | 'rent' | 'subscriptions' | 'entertainment' | 'personal'
+  | 'family' | 'emi' | 'invest' | 'other'
+  | 'salary' | 'business' | 'refund' | 'interest' | 'opening' | 'transfer';
 export type AccountId = string;
 export type EntryType = 'out' | 'in' | 'transfer' | 'lent';
 export type AllocKind = 'spend' | 'save' | 'invest';
@@ -42,6 +43,24 @@ export interface Tx {
   time?: string;           // HH:MM, when known (SMS time, or when it was typed in)
   card?: string;           // BankCard id when it was paid by card
   paid?: string;           // card spends: YYYY-MM-DD the bill covering it was paid; unset = still owed
+  bill?: string;           // Bill id when it was paying a bill or subscription
+}
+
+// A bill or subscription that repeats. Paying it records an entry and moves `next` on by one period.
+export type Every = 'week' | 'month' | 'quarter' | 'year';
+export interface Bill {
+  id: string;
+  name: string;
+  amount: number;
+  kind: 'bill' | 'sub';
+  every: Every;
+  next: string;            // YYYY-MM-DD it is due next
+  cat: CatId;
+  account?: AccountId;     // bank account it is paid from
+  card?: string;           // or a card
+  alloc?: string;
+  autopay?: boolean;       // the bank or card takes it by itself
+  paused?: boolean;
 }
 
 export interface Loan {
@@ -72,6 +91,8 @@ export interface BankCard {
   minDue?: number;
   dueDate?: string;      // YYYY-MM-DD
   synced?: string;       // ISO date-time the numbers were last updated
+  availableAt?: string;  // local YYYY-MM-DDTHH:MM of the SMS that gave `available`
+  statementAt?: string;  // local YYYY-MM-DDTHH:MM of the statement that gave `outstanding`
 }
 
 export interface VaultItem {
@@ -136,6 +157,8 @@ export interface Profile {
   employer: string;
   city: string;
   salaryDay: number;  // day of month salary usually arrives, 0 = not set
+  salary?: number;    // usual monthly take-home, used to check allocation plans
+  planOver?: boolean; // let allocations add up to more than that
   goalPct: number;    // savings goal as % of income
 }
 
@@ -149,5 +172,6 @@ export interface NotifSettings {
   lending: boolean;
   cards: boolean;
   invest: boolean;   // SIP / contribution day, card bill due
-  digest: boolean;   // weekly where-money-went
+  digest: boolean;
+  bills: boolean;   // weekly where-money-went
 }

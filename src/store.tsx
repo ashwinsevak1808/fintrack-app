@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Allocation, BankAccount, BankCard, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem, WatchItem } from './types';
+import { Allocation, BankAccount, BankCard, Bill, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem, WatchItem } from './types';
 import { DEFAULT_NOTIF, DEFAULT_PROFILE } from './data/seed';
-import { monthKey, todayISO, uid } from './lib/format';
+import { monthKey, nextDue, todayISO, uid } from './lib/format';
 import { secureDel, secureSet, vaultKey } from './lib/secure';
 
 const KEY = 'fintrack:v2';
@@ -28,6 +28,7 @@ export interface Data {
   bio: boolean;
   dismissed: string[];
   seen?: string[];
+  bills?: Bill[];
   watch?: WatchItem[];                                // stocks and funds you follow                                    // SMS / statement lines already imported, so they never come in twice
 }
 
@@ -84,6 +85,9 @@ interface Store extends Data {
   addLoan: (l: Loan) => void;
   updateLoan: (id: string, patch: Partial<Loan>) => void;
   removeLoan: (id: string) => void;
+  saveBill: (b: Bill) => void;
+  removeBill: (id: string) => void;
+  payBill: (b: Bill, tx: Tx) => void;
   saveCard: (c: BankCard) => void;
   removeCard: (id: string) => void;
   saveAlloc: (a: Allocation) => void;
@@ -192,6 +196,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addLoan: (l) => update((d) => ({ ...d, loans: [...d.loans, l] })),
     updateLoan: (id, patch) => update((d) => ({ ...d, loans: d.loans.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
     removeLoan: (id) => update((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== id) })),
+    saveBill: (b) => update((d) => ({ ...d, bills: upsert(d.bills ?? [], b) })),
+    removeBill: (id) => update((d) => ({ ...d, bills: (d.bills ?? []).filter((b) => b.id !== id) })),
+    payBill: (b, t) => update((d) => ({ ...d, tx: [t, ...d.tx], bills: upsert(d.bills ?? [], { ...b, next: nextDue(b.next, b.every) }) })),
     saveCard: (c) => update((d) => ({ ...d, cards: upsert(d.cards, c) })),
     removeCard: (id) => update((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id), tx: d.tx.map((t) => { if (t.card !== id) return t; const { card, paid, ...rest } = t; return rest; }) })),
     saveAlloc: (a) => update((d) => ({ ...d, allocs: upsert(d.allocs, a) })),

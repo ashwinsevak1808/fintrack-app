@@ -2,26 +2,28 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { LayoutAnimation, Pressable, SectionList, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowDownWideNarrow, ArrowLeftRight, CalendarDays, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleCheck, ListChecks, PieChart, Receipt, Search, Trash2, X } from 'lucide-react-native';
+import { ArrowDownWideNarrow, ArrowLeftRight, CalendarDays, Check, CheckCheck, Tag, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleCheck, ListChecks, PieChart, Receipt, Search, Trash2, X } from 'lucide-react-native';
 import { CatId, Tx } from '../types';
 import { CATS, IN_CATS, OUT_CATS } from '../data/seed';
 import { C, F, shadow } from '../theme';
 import { byDateDesc } from '../lib/calc';
 import { fmtDay, fyLabel, fyStartYear, addMonths, monthKey, monthLabel, relDay, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Amt, Button, Chip, Divider, Empty, Field, FilterBtn, IconBtn, Label, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
+import { Amt, Button, Chip, Divider, Empty, Field, FilterBtn, Header, IconBtn, Label, Sheet, T, TitleBar, UnderlineTabs, tap, thud, useRupees } from '../ui/kit';
 import { Glow } from '../ui/brand';
-import { ConfirmSheet, SwipeRow, useUndo } from '../ui/ds';
+import { ConfirmSheet, SelectSheet, SwipeRow, useUndo } from '../ui/ds';
 import { CAT_ICON, MonthFilter, TxRow } from '../ui/parts';
 import { AllocPickSheet, MoveSheet, TxDialog, cardLabel } from '../ui/txui';
 
 type Tab = 'all' | 'out' | 'in' | 'transfer';
 type Period = 'month' | '3m' | 'fy' | 'all';
-type Sort = 'new' | 'old' | 'high' | 'low';
+type Sort = 'new' | 'old' | 'high' | 'low' | 'cat';
+// Opened as "Entries" from a bank, card, allocation or category: the list is limited to it.
+export interface Scope { title: string; sub?: string; account?: string; card?: string; alloc?: string; cat?: CatId }
 type Paid = 'any' | 'unpaid' | 'paid';
 interface Filters { period: Period; allocs: string[]; accounts: string[]; cards: string[]; paid: Paid; cats: CatId[]; min: string; max: string; sort: Sort }
 const NONE: Filters = { period: 'month', allocs: [], accounts: [], cards: [], paid: 'any', cats: [], min: '', max: '', sort: 'new' };
-const SORTS: [Sort, string][] = [['new', 'Newest'], ['old', 'Oldest'], ['high', 'Highest'], ['low', 'Lowest']];
+const SORTS: [Sort, string][] = [['new', 'Newest'], ['old', 'Oldest'], ['high', 'Highest'], ['low', 'Lowest'], ['cat', 'By category']];
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -29,8 +31,11 @@ export function ActivityScreen({ navigation, route }: any) {
   const s = useStore();
   const rs = useRupees();
   const [tab, setTab] = useState<Tab>('all');
-  const [f, setF] = useState<Filters>(NONE);
-  const [draft, setDraft] = useState<Filters>(NONE);
+  const scope: Scope | undefined = route.params?.scope;
+  const DEF: Filters = scope ? { ...NONE, period: 'all' } : NONE;
+  const [f, setF] = useState<Filters>(DEF);
+  const [draft, setDraft] = useState<Filters>(DEF);
+  const [catPick, setCatPick] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState<string>('');
   const [open, setOpen] = useState<Tx | null>(null);
@@ -53,7 +58,7 @@ export function ActivityScreen({ navigation, route }: any) {
     if (p.q) { setQ(p.q); setF((x) => ({ ...x, period: 'all' })); }
     if (p.sort) setF((x) => ({ ...x, sort: p.sort }));
     if (p.alloc) setF((x) => ({ ...x, allocs: [p.alloc] }));
-    if (Object.keys(p).length) navigation.setParams({ focus: undefined, q: undefined, sort: undefined, alloc: undefined });
+    if (p.focus || p.q || p.sort || p.alloc) navigation.setParams({ focus: undefined, q: undefined, sort: undefined, alloc: undefined });
   }, [route.params]);
 
   const inPeriod = (t: Tx, p: Period) => {
@@ -65,6 +70,10 @@ export function ActivityScreen({ navigation, route }: any) {
   };
 
   const base = useMemo(() => s.tx.filter((t) => {
+    if (scope?.account && t.account !== scope.account && t.toAccount !== scope.account) return false;
+    if (scope?.card && t.card !== scope.card) return false;
+    if (scope?.alloc && t.alloc !== scope.alloc) return false;
+    if (scope?.cat && t.cat !== scope.cat) return false;
     if (!inPeriod(t, f.period)) return false;
     if (f.allocs.length && !f.allocs.includes(t.alloc ?? '')) return false;
     if (f.accounts.length && !f.accounts.includes(t.account) && !f.accounts.includes(t.toAccount ?? '')) return false;
@@ -83,6 +92,15 @@ export function ActivityScreen({ navigation, route }: any) {
   const tout = list.filter((t) => t.dir === 'out').reduce((x, t) => x + t.amount, 0);
 
   const sections = useMemo(() => {
+    if (f.sort === 'cat') {
+      // Grouped by category, the biggest spend first.
+      const m = new Map<string, { key: string; title: string; net: number; data: Tx[] }>();
+      for (const t of [...list].sort((a, b) => b.amount - a.amount)) {
+        const g = m.get(t.cat) ?? { key: 'cat:' + t.cat, title: CATS[t.cat].name, net: 0, data: [] };
+        g.data.push(t); g.net += t.dir === 'in' ? t.amount : t.dir === 'out' ? -t.amount : 0; m.set(t.cat, g);
+      }
+      return [...m.values()].sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+    }
     if (f.sort === 'high' || f.sort === 'low') {
       const sorted = [...list].sort((a, b) => (f.sort === 'high' ? b.amount - a.amount : a.amount - b.amount));
       return sorted.length ? [{ key: f.sort, title: f.sort === 'high' ? 'Largest first' : 'Smallest first', net: 0, data: sorted }] : [];
@@ -100,7 +118,7 @@ export function ActivityScreen({ navigation, route }: any) {
     return out;
   }, [list, f.sort]);
 
-  const activeCount = (f.period !== 'month' ? 1 : 0) + f.allocs.length + f.accounts.length + f.cards.length + (f.paid !== 'any' ? 1 : 0) + f.cats.length + (f.min || f.max ? 1 : 0) + (f.sort !== 'new' ? 1 : 0);
+  const activeCount = (f.period !== DEF.period ? 1 : 0) + f.allocs.length + f.accounts.length + f.cards.length + (f.paid !== 'any' ? 1 : 0) + f.cats.length + (f.min || f.max ? 1 : 0) + (f.sort !== 'new' ? 1 : 0);
   const periodLabel: Record<Period, string> = { month: monthLabel(s.month), '3m': '3 months', fy: fyLabel(fyStartYear(s.month + '-01')), all: 'All time' };
   const acc = (id?: string) => s.accounts.find((a) => a.id === id)?.name ?? '';
   const allocName = (id?: string) => s.allocs.find((a) => a.id === id)?.name ?? '';
@@ -131,6 +149,7 @@ export function ActivityScreen({ navigation, route }: any) {
         <Chip label={allInView ? 'Clear all' : `Select all ${list.length}`} Icon={CheckCheck} on={allInView} onPress={() => setSel(allInView ? new Set() : new Set(list.map((t) => t.id)))} />
         {sel.size > 0 && selTx.some((t) => t.dir !== 'transfer') && <Chip label="Move to…" Icon={ArrowLeftRight} onPress={() => setMove(true)} />}
         {sel.size > 0 && selTx.some((t) => t.dir === 'out') && s.allocs.length > 0 && <Chip label="Allocation…" Icon={PieChart} onPress={() => setAllocPick(true)} />}
+        {sel.size > 0 && selTx.some((t) => t.dir !== 'transfer') && <Chip label="Category…" Icon={Tag} onPress={() => setCatPick(true)} />}
         {selUnpaid.length > 0 && <Chip label={`Mark ${selUnpaid.length} paid`} Icon={CircleCheck} onPress={() => { s.patchTxs(selUnpaid.map((t) => t.id), { paid: todayISO() }); thud(); }} />}
         {monthIds.length > 0 && <Chip label={`Delete all of ${monthLabel(s.month)}`} Icon={CalendarDays} onPress={delMonth} />}
       </View>
@@ -140,19 +159,22 @@ export function ActivityScreen({ navigation, route }: any) {
   const allFolded = sections.length > 0 && sections.every((x) => collapsed.has(x.key));
   const header = sel !== null ? <View>{selectBar}</View> : (
     <View>
-      <TitleBar title="Activity" sub={periodLabel[f.period]} right={
+      {scope ? (
+        <Header title={scope.title} sub={scope.sub ?? periodLabel[f.period]} onBack={() => navigation.goBack()}
+          right={<FilterBtn count={activeCount} onPress={() => { setDraft(f); setSheet(true); }} />} />
+      ) : <TitleBar title="Activity" sub={periodLabel[f.period]} right={
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <MonthFilter short onStart={(m) => navigation.navigate('StartMonth', { month: m })} />
           <IconBtn Icon={Search} label="Search" onPress={() => navigation.navigate('Search')} />
           <FilterBtn count={activeCount} onPress={() => { setDraft(f); setSheet(true); }} />
         </View>
-      } />
+      } />}
       <UnderlineTabs value={tab} onChange={setTab} style={{ marginTop: 4 }}
         items={[['all', 'All', counts.all], ['out', 'Spent', counts.out], ['in', 'Received', counts.in], ['transfer', 'Moves', counts.transfer]]} />
       {(activeCount > 0 || q) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
           {q ? <Chip label={`“${q}”`} on onRemove={() => setQ('')} /> : null}
-          {f.period !== 'month' && <Chip label={periodLabel[f.period]} on onRemove={() => setF({ ...f, period: 'month' })} />}
+          {f.period !== DEF.period && <Chip label={periodLabel[f.period]} on onRemove={() => setF({ ...f, period: DEF.period })} />}
           {f.allocs.map((id) => <Chip key={id} label={allocName(id)} on onRemove={() => setF({ ...f, allocs: f.allocs.filter((x) => x !== id) })} />)}
           {f.accounts.map((id) => <Chip key={id} label={acc(id)} on onRemove={() => setF({ ...f, accounts: f.accounts.filter((x) => x !== id) })} />)}
           {f.cards.map((id) => <Chip key={id} label={cardLabel(s.cards.find((c) => c.id === id))} on onRemove={() => setF({ ...f, cards: f.cards.filter((x) => x !== id) })} />)}
@@ -193,7 +215,7 @@ export function ActivityScreen({ navigation, route }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
     <Glow />
-    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+    <SafeAreaView edges={scope ? ['top', 'bottom'] : ['top']} style={{ flex: 1 }}>
       <SectionList
         sections={sections}
         keyExtractor={(t) => t.id}
@@ -208,6 +230,16 @@ export function ActivityScreen({ navigation, route }: any) {
             <Pressable onPress={() => fold(section.key)} accessibilityRole="button" accessibilityState={{ expanded: !shut }} accessibilityLabel={section.title}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingHorizontal: 14, paddingVertical: 12,
                 backgroundColor: pressed ? '#F6F7FB' : C.surface, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderBottomLeftRadius: shut ? 14 : 0, borderBottomRightRadius: shut ? 14 : 0 })}>
+              {sel !== null && (() => {
+                const all = section.data.every((t: Tx) => sel.has(t.id));
+                return (
+                  <Pressable hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: all }} accessibilityLabel={`Select ${section.title}`}
+                    onPress={() => { tap(); setSel((cur) => { const n = new Set(cur ?? []); section.data.forEach((t: Tx) => (all ? n.delete(t.id) : n.add(t.id))); return n; }); }}
+                    style={{ width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: all ? C.navy : 'transparent', borderWidth: all ? 0 : 2, borderColor: '#B5BDD0' }}>
+                    {all && <Check size={14} color="#fff" strokeWidth={3} />}
+                  </Pressable>
+                );
+              })()}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }} numberOfLines={1}>{section.title}</Text>
                 <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: C.ink3, marginTop: 1 }}>{n} {n === 1 ? 'entry' : 'entries'}</Text>
@@ -222,7 +254,7 @@ export function ActivityScreen({ navigation, route }: any) {
         renderItem={({ item, index, section }) => {
           if (collapsed.has(section.key)) return null;
           const last = index === section.data.length - 1;
-          const dated = f.sort === 'high' || f.sort === 'low';
+          const dated = f.sort === 'high' || f.sort === 'low' || f.sort === 'cat';
           return (
             <View style={{ backgroundColor: C.surface, overflow: 'hidden', borderBottomLeftRadius: last ? 14 : 0, borderBottomRightRadius: last ? 14 : 0 }}>
               <Divider inset={index === 0 ? 0 : 66} />
@@ -239,14 +271,14 @@ export function ActivityScreen({ navigation, route }: any) {
         ListEmptyComponent={<View style={{ marginTop: 20, backgroundColor: C.surface, borderRadius: 14, ...shadow }}>
           <Empty Icon={Receipt} title={activeCount || q ? 'No entries match' : `Nothing in ${periodLabel[f.period]} yet`}
             sub={activeCount || q ? 'Change the filters or pick another month.' : 'Money you spend, receive or move shows up here, newest first.'} action={activeCount || q ? 'Clear filters' : 'Add an entry'}
-            onAction={() => { if (activeCount || q) { setF(NONE); setQ(''); } else navigation.navigate('Add'); }} />
+            onAction={() => { if (activeCount || q) { setF(DEF); setQ(''); } else navigation.navigate('Add'); }} />
         </View>}
       />
 
       <Sheet visible={sheet} onClose={() => setSheet(false)} title="Filters" sub={`${base.length} entries match now`}
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="Reset" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setDraft(NONE)} />
+            <Button title="Reset" kind="outline" size="md" style={{ flex: 1 }} onPress={() => setDraft(DEF)} />
             <Button title="Show results" size="md" style={{ flex: 2 }} onPress={() => { setF(draft); setSheet(false); }} />
           </View>
         }>
@@ -292,6 +324,9 @@ export function ActivityScreen({ navigation, route }: any) {
       <TxDialog t={open} onClose={() => setOpen(null)} onEdit={(id) => navigation.navigate('Add', { id })} undoable={undoable} />
       <MoveSheet visible={move} onClose={() => setMove(false)} ids={sel ? [...sel] : []} />
       <AllocPickSheet visible={allocPick} onClose={() => setAllocPick(false)} ids={sel ? [...sel] : []} />
+      <SelectSheet visible={catPick} onClose={() => setCatPick(false)} title={`Category for ${sel?.size ?? 0} ${sel?.size === 1 ? 'entry' : 'entries'}`}
+        options={(selTx.every((t) => t.dir === 'in') ? IN_CATS : selTx.some((t) => t.dir === 'in') ? [...new Set([...OUT_CATS, ...IN_CATS])] : OUT_CATS).map((c) => ({ value: c, label: CATS[c].name, Icon: CAT_ICON[c] }))}
+        onSelect={(v) => { s.patchTxs(selTx.filter((t) => t.dir !== 'transfer').map((t) => t.id), { cat: v as CatId }); thud(); }} />
       <ConfirmSheet visible={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} sub={ask?.sub} confirm="Delete"
         onConfirm={() => { const a = ask!; setSel(null); undoable(`Deleted ${a.ids.length} ${a.ids.length === 1 ? 'entry' : 'entries'}`, () => s.removeTxs(a.ids)); }} />
       {undoBar}

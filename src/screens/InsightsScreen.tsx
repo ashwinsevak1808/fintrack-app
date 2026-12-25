@@ -9,10 +9,10 @@ import { C, F } from '../theme';
 import { Range, dailyCumulative, inRange, monthPlan, monthSeries, summary, weekly } from '../lib/calc';
 import { compact, daysIn, dayOf, fmtDay, fyLabel, fyMonths, fyStartYear, monthKey, monthLabel, monthShort, todayISO } from '../lib/format';
 import { useStore } from '../store';
-import { Amt, Avatar, Bar, Card, Divider, IconBtn, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees, Header } from '../ui/kit';
+import { Amt, Avatar, Bar, Card, Divider, IconBtn, IconCircle, Rise, Section, Stat, T, UnderlineTabs, tap, useRupees, Header } from '../ui/kit';
 import { Glow } from '../ui/brand';
 import { BarChart, Donut, Legend, LineChart } from '../ui/charts';
-import { MonthFilter } from '../ui/parts';
+import { CAT_ICON, MonthFilter } from '../ui/parts';
 import { MoneyTree } from '../ui/tree';
 import { buildTree } from '../lib/tree';
 
@@ -45,6 +45,17 @@ export function InsightsScreen({ navigation }: any) {
   const unalloc = sum.tout - byAlloc.reduce((x, y) => x + y.value, 0);
   const cats = (Object.entries(sum.byCat) as [CatId, number][]).sort((a, b) => b[1] - a[1]);
   const catMax = Math.max(1, ...cats.map(([, v]) => v));
+  // Payees you spent the most with in this period.
+  const places = (() => {
+    const m = new Map<string, { name: string; total: number; n: number; cat: CatId }>();
+    for (const t of tx) {
+      if (t.dir !== 'out') continue;
+      const k = t.title.trim().toLowerCase();
+      const g = m.get(k) ?? { name: t.title.trim(), total: 0, n: 0, cat: t.cat };
+      g.total += t.amount; g.n++; m.set(k, g);
+    }
+    return [...m.values()].sort((a, b) => b.total - a.total).slice(0, 8);
+  })();
   const people = Object.entries(sum.byPerson).sort((a, b) => b[1].amount - a[1].amount).slice(0, 5);
   const top = tx.filter((t) => t.dir === 'out').sort((a, b) => b.amount - a.amount).slice(0, 5);
   const label = kind === 'month' ? monthLabel(s.month) : kind === 'fy' ? fyLabel(fy) : 'All time';
@@ -148,13 +159,35 @@ export function InsightsScreen({ navigation }: any) {
             <Section title="By category" />
             <Card style={{ gap: 14 }}>
               {cats.map(([c, v]) => (
-                <View key={c}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <T v="title">{CATS[c].name}</T>
+                <Pressable key={c} accessibilityRole="button" onPress={() => navigation.navigate('Entries', { scope: { title: CATS[c].name, sub: 'Every entry in this category', cat: c } })}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <IconCircle Icon={CAT_ICON[c]} size={30} square />
+                    <T v="title" style={{ flex: 1 }}>{CATS[c].name}</T>
                     <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink }}>{rs(v)}</Amt>
                   </View>
                   <Bar pct={(v / catMax) * 100} color={C.navy} height={6} />
-                </View>
+                </Pressable>
+              ))}
+            </Card>
+          </>
+        )}
+
+        {places.length > 0 && (
+          <>
+            <Section title="Where you spent the most" />
+            <Card pad={0} style={{ paddingHorizontal: 16 }}>
+              {places.map((p, i) => (
+                <Pressable key={p.name} onPress={() => navigation.navigate('Tabs', { screen: 'Activity', params: { q: p.name } })} accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+                  <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: i < 3 ? C.navy : C.mist, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: F.bold, fontSize: 12, color: i < 3 ? '#fff' : C.navy }}>{i + 1}</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T v="title" numberOfLines={1}>{p.name}</T>
+                    <T v="caption">{p.n} {p.n === 1 ? 'time' : 'times'} · {CATS[p.cat].name}</T>
+                  </View>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>{rs(p.total)}</Amt>
+                </Pressable>
               ))}
             </Card>
           </>

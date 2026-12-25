@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
-import { BellRing, CalendarCheck, CalendarPlus, CreditCard, Gauge, HandCoins, Landmark, NotebookPen, PiggyBank, PieChart } from 'lucide-react-native';
+import { BellRing, CalendarCheck, CalendarPlus, CreditCard, Gauge, HandCoins, Landmark, NotebookPen, PiggyBank, PieChart, Receipt } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { NotifSettings } from '../types';
 import { C, F } from '../theme';
@@ -29,10 +29,11 @@ export function NotificationsScreen({ navigation }: any) {
     ['monthEnd', 'Month end', CalendarCheck],
     ['salary', 'Salary day', Landmark],
     ['budget', 'Allocation alerts', Gauge],
-    ['lending', 'Lending check', HandCoins],
+    ['lending', 'Money lent & borrowed', HandCoins],
     ['cards', 'Card expiry', CreditCard],
     ['invest', 'SIP and card bills', PiggyBank],
     ['digest', 'Weekly money summary', PieChart],
+    ['bills', 'Bills and subscriptions', Receipt],
   ];
 
   return (

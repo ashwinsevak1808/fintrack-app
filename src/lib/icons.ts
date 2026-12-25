@@ -1,14 +1,21 @@
 import {
-  Baby, BookOpen, Briefcase, Building2, Car, Coffee, Dumbbell, Gamepad2, Gift, GraduationCap, Heart, HeartPulse,
-  House, Landmark, PiggyBank, Plane, Rocket, ShieldCheck, Shirt, ShoppingBag, Smartphone, Target, TrendingUp, User, Users, Utensils, Wallet, Zap,
+  Briefcase, Car, Clapperboard, Dumbbell, Fuel, Gift, GraduationCap, HandHeart, HeartPulse, House, Landmark, PawPrint, PiggyBank,
+  Plane, Receipt, ShieldCheck, ShoppingBag, ShoppingBasket, Smartphone, Target, TrendingUp, User, Users, UtensilsCrossed, Wallet, Zap,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
-export const ICONS: Record<string, LucideIcon> = {
-  briefcase: Briefcase, piggy: PiggyBank, learn: GraduationCap, user: User, family: Users, home: House,
-  trend: TrendingUp, shield: ShieldCheck, heart: Heart, health: HeartPulse, plane: Plane, shop: ShoppingBag,
-  food: Utensils, coffee: Coffee, car: Car, bolt: Zap, gift: Gift, game: Gamepad2, book: BookOpen, baby: Baby,
-  gym: Dumbbell, phone: Smartphone, shirt: Shirt, office: Building2, bank: Landmark, rocket: Rocket, target: Target, wallet: Wallet,
-};
-export const ICON_KEYS = Object.keys(ICONS);
-export const iconOf = (k?: string): LucideIcon => (k && ICONS[k]) || Wallet;
+// Allocation icons, each with the word shown under it in the picker.
+export const ICON_SET: [string, LucideIcon, string][] = [
+  ['family', Users, 'Family'], ['home', House, 'Home'], ['food', UtensilsCrossed, 'Food'], ['groceries', ShoppingBasket, 'Groceries'],
+  ['bills', Receipt, 'Bills'], ['bolt', Zap, 'Utilities'], ['phone', Smartphone, 'Phone'], ['car', Car, 'Vehicle'],
+  ['fuel', Fuel, 'Fuel'], ['plane', Plane, 'Travel'], ['health', HeartPulse, 'Health'], ['learn', GraduationCap, 'Learning'],
+  ['shop', ShoppingBag, 'Shopping'], ['fun', Clapperboard, 'Fun'], ['gym', Dumbbell, 'Fitness'], ['gift', Gift, 'Gifts'],
+  ['pets', PawPrint, 'Pets'], ['charity', HandHeart, 'Giving'], ['user', User, 'Personal'], ['briefcase', Briefcase, 'Business'],
+  ['piggy', PiggyBank, 'Savings'], ['trend', TrendingUp, 'Invest'], ['shield', ShieldCheck, 'Emergency'], ['target', Target, 'Goal'],
+  ['bank', Landmark, 'Bank'], ['wallet', Wallet, 'Cash'],
+];
+// Keys saved by earlier versions keep a sensible icon.
+const OLD: Record<string, string> = { heart: 'health', coffee: 'food', game: 'fun', book: 'learn', baby: 'family', shirt: 'shop', office: 'briefcase', rocket: 'target' };
+export const ICONS: Record<string, LucideIcon> = Object.fromEntries(ICON_SET.map(([k, I]) => [k, I]));
+export const ICON_KEYS = ICON_SET.map(([k]) => k);
+export const iconOf = (k?: string): LucideIcon => (k && (ICONS[k] ?? ICONS[OLD[k]])) || Wallet;

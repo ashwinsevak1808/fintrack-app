@@ -5,8 +5,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ArrowLeftRight, CheckCheck, CircleCheck, CreditCard, Receipt, Trash2, X } from 'lucide-react-native';
 import { Tx } from '../types';
 import { C, F, NAVY } from '../theme';
-import { byDateDesc, cardDue, cardOwed } from '../lib/calc';
-import { addMonths, fmtDay, monthKey, monthLabel, todayISO } from '../lib/format';
+import { byDateDesc, cardOwed } from '../lib/calc';
+import { addMonths, fmtDay, monthKey, monthLabel, stampOf, todayISO } from '../lib/format';
 import { useStore } from '../store';
 import { Amt, Chip, Divider, Empty, Header, IconBtn, T, thud, useRupees } from '../ui/kit';
 import { Glow } from '../ui/brand';
@@ -93,7 +93,7 @@ export function CardActivityScreen({ navigation, route }: any) {
             {([
               ['This month', rs(spentMonth)],
               credit ? ['Unpaid', String(unpaid.length)] : ['Entries', String(mine.length)],
-              credit && card.dueDate ? ['Pay by', fmtDay(card.dueDate)] : credit && card.outstanding !== undefined ? ['Bank says', rs(cardDue(card))] : ['All time', String(mine.length)],
+              credit && card.dueDate ? ['Pay by', fmtDay(card.dueDate)] : credit && card.outstanding !== undefined ? ['Statement', rs(card.outstanding)] : ['All time', String(mine.length)],
             ] as [string, string][]).map(([l, v], i) => (
               <View key={l} style={{ flex: 1, paddingHorizontal: 10, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(255,255,255,0.1)' }}>
                 <Text style={{ fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l}</Text>
@@ -101,11 +101,17 @@ export function CardActivityScreen({ navigation, route }: any) {
               </View>
             ))}
           </View>
-          {credit && unpaid.length > 0 && (
-            <Pressable onPress={() => { s.patchTxs(unpaid.map((t) => t.id), { paid: todayISO() }); thud(); }} accessibilityRole="button"
+          {credit && (unpaid.length > 0 || owed > 0) && (
+            <Pressable onPress={() => {
+              s.patchTxs(unpaid.map((t) => t.id), { paid: todayISO() });
+              // The bill is cleared, so the bank's figures start again from zero until the next SMS.
+              const at = stampOf(Date.now());
+              s.saveCard({ ...card, outstanding: card.outstanding !== undefined ? 0 : undefined, minDue: undefined, available: card.limit ?? undefined, availableAt: at, statementAt: at });
+              thud();
+            }} accessibilityRole="button"
               style={({ pressed }) => ({ height: 40, borderRadius: 12, backgroundColor: '#fff', marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}>
               <CircleCheck size={16} color={C.navy} strokeWidth={2.4} />
-              <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.navy }}>Bill paid: mark all {unpaid.length} paid</Text>
+              <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.navy }}>{unpaid.length ? `Bill paid: mark all ${unpaid.length} paid` : 'I paid this bill'}</Text>
             </Pressable>
           )}
         </View>

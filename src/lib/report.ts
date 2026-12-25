@@ -1,6 +1,6 @@
 import { Allocation, Tx } from '../types';
 import { CATS, INVEST_KINDS } from '../data/seed';
-import { Book, accountMonth, cardDue, investTotals, lendingTotals, monthPlan, txDelta } from './calc';
+import { Book, accountMonth, cardOwed, investTotals, lendingTotals, monthPlan, txDelta } from './calc';
 import { addDays, addMonths, fmtDay, fyLabel, fyStartYear, inr, monthKey, monthLabel, todayISO } from './format';
 import { TreeNode, buildTree } from './tree';
 
@@ -57,7 +57,7 @@ export function buildReport(b: Book & { profile: { name: string }; allocs: Alloc
   const bankSum = banks.reduce((x, v) => x + v, 0);
   const inv = investTotals(b.investments);
   const lend = lendingTotals(b.loans);
-  const cards = (b.cards ?? []).reduce((x, c) => x + cardDue(c), 0);
+  const cards = (b.cards ?? []).reduce((x, c) => x + cardOwed(c, b.tx), 0);
   const nw = bankSum + inv.current + lend.owedToMe - lend.iOwe - cards;
   const allocName = (id?: string) => b.allocs.find((a) => a.id === id)?.name ?? '';
 
@@ -146,7 +146,7 @@ export function buildReport(b: Book & { profile: { name: string }; allocs: Alloc
     ${b.investments.length ? `<h2>Investments</h2><table><thead><tr><th>Name</th><th>Type</th><th class="r">Put in</th><th class="r">Worth now</th><th class="r">Gain</th></tr></thead><tbody>
       ${b.investments.map((x) => { const g = x.current - x.invested; return `<tr><td>${esc(x.name)}${x.monthly ? `<div class="mut s">SIP ${rs(x.monthly)}${x.sipDay ? ` on the ${x.sipDay}` : ''}</div>` : ''}</td><td>${INVEST_KINDS[x.kind]}</td><td class="r">${rs(x.invested)}</td><td class="r"><b>${rs(x.current)}</b></td><td class="r ${g >= 0 ? 'up' : 'down'}">${x.invested ? `${g >= 0 ? '+' : '−'}${Math.abs(Math.round((g / x.invested) * 1000) / 10)}%` : ''}</td></tr>`; }).join('')}</tbody></table>` : ''}
 
-    ${(b.cards ?? []).some((c) => cardDue(c)) ? `<h2>Credit cards</h2><table><tbody>${(b.cards ?? []).filter((c) => cardDue(c)).map((c) => `<tr><td>${esc(c.bank)} ••${esc(c.last4)}</td><td class="r">Due <b>${rs(cardDue(c))}</b>${c.dueDate ? ` by ${fmtDay(c.dueDate)}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${(b.cards ?? []).some((c) => cardOwed(c, b.tx)) ? `<h2>Credit cards</h2><table><tbody>${(b.cards ?? []).filter((c) => cardOwed(c, b.tx)).map((c) => `<tr><td>${esc(c.bank)} ••${esc(c.last4)}</td><td class="r">Due <b>${rs(cardOwed(c, b.tx))}</b>${c.dueDate ? ` by ${fmtDay(c.dueDate)}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
 
     <div class="foot">Made on this phone by FinTrack on ${fmtDay(todayISO())} ${todayISO().slice(0, 4)}. Figures are from what you recorded.</div>
   </body></html>`;

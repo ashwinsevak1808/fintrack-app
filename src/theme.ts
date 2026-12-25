@@ -14,8 +14,8 @@ export const C = {
   upBg: '#E0F4EA',
   down: '#D93E5B',
   downBg: '#FCE5EA',
-  warn: '#B4730E',
-  warnBg: '#FDF1D9',
+  warn: '#3A4E93',  // notices use navy, not orange
+  warnBg: '#EDF0F6',
 };
 
 // Upright weights only. Body text is Medium so nothing on screen looks washed out.

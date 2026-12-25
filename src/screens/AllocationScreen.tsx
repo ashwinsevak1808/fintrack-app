@@ -106,7 +106,7 @@ export function AllocationScreen({ navigation, route }: any) {
             </>
           )}
 
-          <Section title="Where it went" action={tx.length ? 'View all' : undefined} onAction={() => navigation.navigate('Activity', { alloc: a.id })} />
+          <Section title="Where it went" action={tx.length ? 'View all' : undefined} onAction={() => navigation.navigate('Entries', { scope: { title: a.name, sub: 'Every spend in this allocation', alloc: a.id } })} />
           {tx.length === 0 ? (
             <Card><Empty Icon={Receipt} title={`Nothing spent from ${a.name} yet`} sub={`Entries you add here in ${monthName(s.month)} show up as a tree by category.`} /></Card>
           ) : (

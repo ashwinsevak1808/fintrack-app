@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { Modal, Pressable, Text, View } from 'react-native';
-import { ArrowLeft, Bell, EyeOff, Phone, Mail, Briefcase, CalendarDays, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart } from 'lucide-react-native';
+import { ArrowLeft, Bell, EyeOff, Phone, Mail, Briefcase, CalendarDays, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart, Receipt, FileSpreadsheet } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
 import { ageFrom, fmtDay, initials, uid } from '../lib/format';
@@ -103,11 +103,15 @@ export function ProfileScreen({ navigation }: any) {
       <Card pad={0} style={{ paddingHorizontal: 16 }}>
         <Row left={<IconCircle Icon={TrendingUp} size={36} square />} title="Investments" sub="Funds, stocks, FDs, PPF, EPF" chevron onPress={() => navigation.navigate('Investments')} />
         <Divider inset={48} />
-        <Row left={<IconCircle Icon={HandCoins} size={36} square />} title="Lending" sub="Who owes you, who you owe" chevron onPress={() => navigation.navigate('Lending')} />
+        <Row left={<IconCircle Icon={Receipt} size={36} square />} title="Bills & subscriptions" sub={`${(s.bills ?? []).length} saved · pay them, get reminded`} chevron onPress={() => navigation.navigate('Bills')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={HandCoins} size={36} square />} title="Money lent & borrowed" sub="Who has to pay back whom" chevron onPress={() => navigation.navigate('Lending')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Wallet} size={36} square />} title="Banks, cards & UPI" sub={`${s.accounts.filter((a) => !a.archived).length} accounts · ${s.cards.length} cards · ${s.ids.length} IDs`} chevron onPress={() => navigation.navigate('Wallet')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Bell} size={36} square />} title="Reminders" sub="SIPs, card bills, weekly summary and more" chevron onPress={() => navigation.navigate('Notifications')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={FileSpreadsheet} size={36} square />} title="Backup & sync" sub="Google Sheet in your Drive, Excel file" chevron onPress={() => navigation.navigate('Backup')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={FileUp} size={36} square />} title="Import statements" sub="Bank SMS, statement PDF or CSV" chevron onPress={() => navigation.navigate('Import')} />
         <Divider inset={48} />

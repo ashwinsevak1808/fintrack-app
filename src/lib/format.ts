@@ -109,4 +109,15 @@ export function fmtTime(hm?: string): string {
   const [h, m] = hm.split(':').map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
+// Local date and time to the minute, e.g. 2026-12-24T19:22: sorts and compares as text.
+export const stampOf = (ms: number) => { const d = new Date(ms); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 export const hmOf = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+// The due date one period after `iso`. Month steps keep the day, clamped to the month's length (31 Jan → 28 Feb).
+export function nextDue(iso: string, every: 'week' | 'month' | 'quarter' | 'year'): string {
+  if (every === 'week') return addDays(iso, 7);
+  const mk = addMonths(iso.slice(0, 7), every === 'month' ? 1 : every === 'quarter' ? 3 : 12);
+  return `${mk}-${pad(Math.min(+iso.slice(8, 10), daysIn(mk)))}`;
+}
+// Days from today to `iso` (negative when it has passed).
+export const daysUntil = (iso: string) => Math.round((new Date(iso + 'T00:00:00').getTime() - new Date(todayISO() + 'T00:00:00').getTime()) / 86400000);

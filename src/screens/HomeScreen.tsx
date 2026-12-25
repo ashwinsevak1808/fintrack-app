@@ -10,10 +10,11 @@ import { C, F, NAVY, card } from '../theme';
 import {
   accountMonth, byDateDesc, dailyBalance, dailyCumulative, inRange, investTotals, lendingTotals, monthPlan, netWorth,
 } from '../lib/calc';
-import { compact, daysIn, dayOf, firstName, fmtDay, greeting, initials, monthKey, monthLabel, monthName, todayISO } from '../lib/format';
+import { compact, daysIn, daysUntil, dayOf, firstName, fmtDay, greeting, initials, monthKey, monthLabel, monthName, todayISO } from '../lib/format';
 import { useStore } from '../store';
 import { Amt, BigMoney, Card, Divider, Empty, IconCircle, Pill, Rise, Section, Spring, T, tap, useRupees } from '../ui/kit';
-import { AllocItem, MonthFilter, TxRow } from '../ui/parts';
+import { AllocItem, CAT_ICON, MonthFilter, TxRow } from '../ui/parts';
+import { dueText } from './BillsScreen';
 import { BankMark } from '../ui/brand';
 import { SliverScreen, SwipeRow, useUndo } from '../ui/ds';
 import { Legend, LineChart, Spark } from '../ui/charts';
@@ -54,6 +55,8 @@ export function HomeScreen({ navigation }: any) {
   const setup = accounts.length === 0 || s.allocs.length === 0 || !hasIncome;
   const spark = balanceLine.slice(0, upTo);
   const hasSpark = spark.some((v) => v !== spark[0]);
+
+  const dueBills = (s.bills ?? []).filter((b) => !b.paused && daysUntil(b.next) <= 10).sort((a, b) => a.next.localeCompare(b.next)).slice(0, 4);
 
   const quick = (Icon: LucideIcon, label: string, onPress: () => void) => (
     <Pressable key={label} onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
@@ -149,7 +152,7 @@ export function HomeScreen({ navigation }: any) {
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontFamily: F.semi, fontSize: 10.5, color: 'rgba(255,255,255,0.6)' }} numberOfLines={1}>{l}</Text>
-              <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: v < 0 ? '#FFB3C1' : '#fff' }}>{compactOr(rs(v), Math.abs(v))}</Amt>
+              <Amt style={{ fontFamily: F.bold, fontSize: 13.5, color: '#fff' }}>{compactOr(rs(v), Math.abs(v))}</Amt>
             </View>
           </Pressable>
         ))}
@@ -177,7 +180,8 @@ export function HomeScreen({ navigation }: any) {
             {quick(Minus, 'Expense', () => navigation.navigate('Add', { type: 'out' }))}
             {quick(ArrowDownLeft, 'Income', () => navigation.navigate('Add', { type: 'in' }))}
             {quick(ArrowLeftRight, 'Transfer', () => navigation.navigate('Add', { type: 'transfer' }))}
-            {quick(HandCoins, 'Lending', () => navigation.navigate('Lending'))}
+            {quick(Receipt, 'Bills', () => navigation.navigate('Bills'))}
+            {quick(HandCoins, 'Lent', () => navigation.navigate('Lending'))}
           </Card>
         </Rise>
 
@@ -222,6 +226,25 @@ export function HomeScreen({ navigation }: any) {
               <ArrowRight size={18} color={C.navy} strokeWidth={2.4} />
             </Pressable>
           </Rise>
+        )}
+
+        {dueBills.length > 0 && (
+          <>
+            <Section title="Bills due soon" action="All bills" onAction={() => navigation.navigate('Bills')} />
+            <Card pad={0} style={{ paddingHorizontal: 16 }}>
+              {dueBills.map((b, i) => (
+                <Pressable key={b.id} onPress={() => { tap(); navigation.navigate('Bills'); }} accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+                  <IconCircle Icon={CAT_ICON[b.cat]} size={36} square />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T v="title" numberOfLines={1}>{b.name}</T>
+                    <T v="caption">{dueText(b.next)}{b.autopay ? ' · Autopay' : ''}</T>
+                  </View>
+                  <Amt style={{ fontFamily: F.bold, fontSize: 14.5, color: C.ink }}>{rs(b.amount)}</Amt>
+                </Pressable>
+              ))}
+            </Card>
+          </>
         )}
 
         {accounts.length > 0 && (

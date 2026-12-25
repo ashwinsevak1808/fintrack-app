@@ -164,16 +164,16 @@ export function parseCsv(text: string): StatementRow[] {
   let hi = -1, h: string[] = [];
   for (let i = 0; i < Math.min(lines.length, 40); i++) {
     const cells = splitCsv(lines[i], sep).map((c) => c.toLowerCase());
-    if (cells.some((c) => /date/.test(c)) && cells.some((c) => /(narration|description|particulars|details|remarks|title|merchant)/.test(c))) { hi = i; h = cells; break; }
+    if (cells.some((c) => /date/.test(c)) && cells.some((c) => /(narration|description|particulars|details|remarks|title|merchant|payee|item|purpose)/.test(c))) { hi = i; h = cells; break; }
   }
   if (hi < 0) return [];
   const col = (re: RegExp, not?: RegExp) => h.findIndex((c) => re.test(c) && !(not && not.test(c)));
   const cDate = col(/^(txn |transaction |tran )?date|^date/, /value/);
-  const cDesc = col(/narration|description|particulars|details|remarks|title|merchant/);
+  const cDesc = col(/narration|description|particulars|details|remarks|title|merchant|payee|item|purpose/);
   const cOut = col(/withdrawal|debit|\bdr\b|paid out|money out/);
   const cIn = col(/deposit|credit|\bcr\b|paid in|money in/);
   const cAmt = col(/^amount|amount \(|amt/, /balance/);
-  const cType = col(/^type$|dr\/cr|cr\/dr|txn type/);
+  const cType = col(/^type$|dr\/cr|cr\/dr|txn type|in\/out/);
   const cBal = col(/balance/);
   const rows: StatementRow[] = [];
   for (let i = hi + 1; i < lines.length; i++) {
@@ -188,7 +188,7 @@ export function parseCsv(text: string): StatementRow[] {
       const v = n(cAmt);
       const t = (c[cType] ?? c[cAmt] ?? '').toLowerCase();
       amount = Math.abs(v);
-      dir = /\bcr|credit/.test(t) ? 'in' : /\bdr|debit/.test(t) ? 'out' : v < 0 ? 'out' : 'in';
+      dir = /\bcr|credit|received|income/.test(t) ? 'in' : /\bdr|debit|spent|expense|paid/.test(t) ? 'out' : v < 0 ? 'out' : cType >= 0 ? 'out' : 'in';
     }
     if (!amount) continue;
     const narration = (c[cDesc] ?? '').replace(/\s+/g, ' ').trim();

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { readWorkbook } from '../lib/backup';
+import { rowsToCsv } from '../lib/xlsx';
 import * as Clipboard from 'expo-clipboard';
 import { ClipboardPaste, FileSpreadsheet, FileText, MessageSquareText, ShieldCheck } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
@@ -84,9 +86,15 @@ export function ImportScreen({ navigation }: any) {
         const st = parseStatement(pages);
         items = fromRows(st.rows, 'pdf', st.bank ? titleCase(st.bank) : undefined, st.last4);
         if (!items.length) { setMsg({ text: `Read ${pages.length} page${pages.length === 1 ? '' : 's'} but found no transaction rows. Very faint scans or unusual layouts may not work yet.` }); return; }
-      } else if (/\.xlsx?$/i.test(f.name)) {
-        setMsg({ text: 'For Excel files, open the sheet and save it as CSV (File › Save as › CSV), then pick the CSV here.' });
-        return;
+      } else if (/\.xlsx?$/i.test(f.name) || /spreadsheetml|ms-excel/.test(f.mimeType ?? '')) {
+        const bytes = Platform.OS === 'web' && f.file ? new Uint8Array(await f.file.arrayBuffer()) : await new File(f.uri).bytes();
+        const wb = readWorkbook(bytes);
+        if (!wb) { setMsg({ text: 'Old .xls files can\'t be read. Open it in Excel or Google Sheets and save as .xlsx or CSV, then pick that.' }); return; }
+        if (wb.backup) { setMsg({ text: 'This is a FinTrack backup. Restore it from Profile › Backup & sync.' }); return; }
+        // Take the sheet with the most transaction rows.
+        const best = wb.sheets.map((sh) => parseCsv(rowsToCsv(sh.rows))).sort((a, b) => b.length - a.length)[0] ?? [];
+        items = fromRows(best, 'csv');
+        if (!items.length) { setMsg({ text: 'No rows found. A sheet needs a header row with Date, Description (or Title) and Amount (or Debit and Credit) columns.' }); return; }
       } else {
         const text = Platform.OS === 'web' && f.file ? await f.file.text() : await new File(f.uri).text();
         items = fromRows(parseCsv(text), 'csv');
@@ -140,7 +148,7 @@ export function ImportScreen({ navigation }: any) {
           </>
         ), smsDone ? `${smsDone} imported` : undefined)}
 
-        {block(FileText, 'Statement PDF or CSV', 'Pick a statement your bank emailed or you downloaded. Every row is shown for review first, and rows you already added by hand are spotted.', (
+        {block(FileText, 'Statement PDF, CSV or Excel', 'Pick a statement your bank emailed or you downloaded. Every row is shown for review first, and rows you already added by hand are spotted.', (
           <Button title={busy === 'file' ? 'Reading file…' : 'Pick a file'} kind="tonal" Icon={FileSpreadsheet} disabled={!!busy} onPress={goFile} />
         ))}
 
@@ -151,7 +159,7 @@ export function ImportScreen({ navigation }: any) {
           </View>
         )}
         {msg && (
-          <View style={{ padding: 14, borderRadius: 12, backgroundColor: C.downBg }}>
+          <View style={{ padding: 14, borderRadius: 12, backgroundColor: C.mist }}>
             <T v="label" style={{ color: C.ink, fontFamily: F.semi }}>{msg.text}</T>
             {msg.settings && <Button title="Open settings" size="sm" kind="tonal" style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => Linking.openSettings()} />}
           </View>

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { ArrowDownLeft, ArrowUpRight, HandCoins, Lightbulb, Plus } from 'lucide-react-native';
 import { Loan } from '../types';
-import { C } from '../theme';
+import { C, F } from '../theme';
 import { fmtDay, todayISO, uid } from '../lib/format';
 import { useStore } from '../store';
 import { Avatar, BigMoney, Button, Card, Divider, Field, Header, IconCircle, Pill, Row, Screen, Section, Choice, Sheet, Bar, T, useRupees } from '../ui/kit';
@@ -28,12 +28,15 @@ export function LendingScreen({ navigation }: any) {
   const active = s.loans.filter((l) => pending(l) > 0).sort((a, b) => b.date.localeCompare(a.date));
   const settled = s.loans.filter((l) => pending(l) <= 0);
 
+  // Money moves through your first bank account; change it on the entry if it was another one.
+  const acc = s.accounts.find((a) => !a.archived)?.id ?? '';
+
   const recordPayment = (l: Loan, amt: number) => {
     const a = Math.min(amt, pending(l));
     if (a <= 0) return;
     s.updateLoan(l.id, { returned: l.returned + a });
-    if (l.dir === 'lent') s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'in', cat: 'refund', title: `${l.person} repaid`, person: l.person, account: 'icici' });
-    else s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'out', cat: 'other', title: `Repaid ${l.person}`, person: l.person, account: 'icici' });
+    if (l.dir === 'lent') s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'in', cat: 'refund', title: `${l.person} repaid`, person: l.person, account: acc });
+    else s.addTx({ id: uid(), date: todayISO(), amount: a, dir: 'out', cat: 'other', title: `Repaid ${l.person}`, person: l.person, account: acc });
     setOpen(null);
     setPay('');
   };
@@ -43,8 +46,8 @@ export function LendingScreen({ navigation }: any) {
     const name = bName.trim();
     if (!name || !(amt > 0)) return;
     s.addLoan({ id: uid(), person: name, amount: amt, date: todayISO(), dir: bDir, returned: 0 });
-    if (bDir === 'borrowed') s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'in', cat: 'other', title: `Borrowed from ${name}`, person: name, account: 'icici' });
-    else s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'out', cat: 'other', title: `Lent to ${name}`, person: name, account: 'icici' });
+    if (bDir === 'borrowed') s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'in', cat: 'other', title: `Borrowed from ${name}`, person: name, account: acc });
+    else s.addTx({ id: uid(), date: todayISO(), amount: amt, dir: 'out', cat: 'other', title: `Lent to ${name}`, person: name, account: acc });
     setBorrow(false); setBName(''); setBAmt('');
   };
 
@@ -52,29 +55,29 @@ export function LendingScreen({ navigation }: any) {
     const p = (l.returned / l.amount) * 100;
     return (
       <View style={{ paddingVertical: 12 }}>
-        <Row left={<Avatar name={l.person} />} title={l.person} sub={`${l.dir === 'lent' ? 'You lent' : 'You borrowed'} · ${fmtDay(l.date)}`}
+        <Row left={<Avatar name={l.person} />} title={l.person} sub={`${l.dir === 'lent' ? 'You gave · they return' : 'You took · you return'} · ${fmtDay(l.date)}`}
           right={<View style={{ alignItems: 'flex-end' }}>
-            <T v="num" style={{ color: l.dir === 'lent' ? C.up : C.down }}>{rs(pending(l))}</T>
+            <T v="num" style={{ color: l.dir === 'lent' ? C.up : C.ink }}>{rs(pending(l))}</T>
             <T v="caption">of {rs(l.amount)}</T>
           </View>} onPress={() => setOpen(l)} />
-        <Bar pct={p} color={l.dir === 'lent' ? C.up : C.down} height={6} />
+        <Bar pct={p} color={l.dir === 'lent' ? C.up : C.steel} height={6} />
       </View>
     );
   };
 
   return (
     <Screen>
-      <Header title="Lending" onBack={() => navigation.goBack()} right={<View style={{ width: 40 }} />} />
+      <Header title="Money lent & borrowed" sub="Who has to pay back whom" onBack={() => navigation.goBack()} />
 
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
         <Card style={{ flex: 1 }} pad={14}>
           <IconCircle Icon={ArrowDownLeft} size={30} bg={C.upBg} color={C.up} />
-          <T v="caption" style={{ marginTop: 10 }}>Owed to you</T>
+          <T v="caption" style={{ marginTop: 10 }}>People owe you</T>
           <BigMoney value={owed} size={22} decimals={false} />
         </Card>
         <Card style={{ flex: 1 }} pad={14}>
-          <IconCircle Icon={ArrowUpRight} size={30} bg={C.downBg} color={C.down} />
-          <T v="caption" style={{ marginTop: 10 }}>You owe</T>
+          <IconCircle Icon={ArrowUpRight} size={30} bg={C.mist} color={C.navy} />
+          <T v="caption" style={{ marginTop: 10 }}>You owe people</T>
           <BigMoney value={owe} size={22} decimals={false} />
         </Card>
       </View>
@@ -96,14 +99,18 @@ export function LendingScreen({ navigation }: any) {
         </Card>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-        <Button title="I lent money" size="md" kind="outline" Icon={HandCoins} style={{ flex: 1 }} onPress={() => navigation.navigate('Add', { type: 'lent' })} />
-        <Button title="I borrowed" size="md" kind="outline" Icon={Plus} style={{ flex: 1 }} onPress={() => { setBDir('borrowed'); setBorrow(true); }} />
+      <Card style={{ marginTop: 14, gap: 8 }} pad={14}>
+        <T v="label"><Text style={{ fontFamily: F.bold, color: C.ink }}>Lent</Text>: you gave someone money and they will give it back.</T>
+        <T v="label"><Text style={{ fontFamily: F.bold, color: C.ink }}>Borrowed</Text>: someone gave you money and you have to give it back.</T>
+      </Card>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        <Button title="I gave money" size="md" kind="tonal" Icon={ArrowUpRight} style={{ flex: 1 }} onPress={() => { setBDir('lent'); setBorrow(true); }} />
+        <Button title="I took money" size="md" kind="tonal" Icon={ArrowDownLeft} style={{ flex: 1 }} onPress={() => { setBDir('borrowed'); setBorrow(true); }} />
       </View>
 
-      <Section title="Open" />
+      <Section title="Still to be paid back" />
       {active.length === 0 ? (
-        <Card><T v="label">Nothing pending. Money you lend or borrow shows up here until it's settled.</T></Card>
+        <Card><T v="label">Nobody owes anything. When you give or take money that has to come back, add it here.</T></Card>
       ) : (
         <Card pad={0} style={{ paddingHorizontal: 16 }}>
           {active.map((l, i) => <View key={l.id}>{i > 0 && <Divider />}<LoanRow l={l} /></View>)}
@@ -112,11 +119,11 @@ export function LendingScreen({ navigation }: any) {
 
       {settled.length > 0 && (
         <>
-          <Section title="Settled" />
+          <Section title="Paid back" />
           <Card pad={0} style={{ paddingHorizontal: 16 }}>
             {settled.map((l, i) => (
               <View key={l.id}>{i > 0 && <Divider inset={52} />}
-                <Row left={<Avatar name={l.person} />} title={l.person} sub={`${l.dir === 'lent' ? 'Lent' : 'Borrowed'} ${fmtDay(l.date)}`} right={<Pill text="Settled" tone="up" />} />
+                <Row left={<Avatar name={l.person} />} title={l.person} sub={`${l.dir === 'lent' ? 'You gave' : 'You took'} ${fmtDay(l.date)}`} right={<Pill text="Paid back" tone="up" />} />
               </View>
             ))}
           </Card>
@@ -146,10 +153,10 @@ export function LendingScreen({ navigation }: any) {
       </Sheet>
 
       <Sheet visible={borrow} onClose={() => setBorrow(false)}>
-        <T v="h2">New record</T>
-        <Choice items={[['borrowed', 'I borrowed'], ['lent', 'I lent']]} value={bDir} onChange={setBDir} style={{ marginTop: 14 }} />
+        <T v="h2">{bDir === 'lent' ? 'You gave money' : 'You took money'}</T>
+        <Choice items={[['lent', 'I gave (lent)'], ['borrowed', 'I took (borrowed)']]} value={bDir} onChange={setBDir} style={{ marginTop: 14 }} />
         <View style={{ gap: 10, marginTop: 12 }}>
-          <Field label={bDir === 'borrowed' ? 'From' : 'To'} value={bName} onChangeText={setBName} placeholder="Name" />
+          <Field label={bDir === 'borrowed' ? 'Who gave it to you' : 'Who you gave it to'} value={bName} onChangeText={setBName} placeholder="Name" />
           <Field label="Amount" value={bAmt} onChangeText={(v) => setBAmt(v.replace(/[^\d]/g, ''))} placeholder="0" numeric />
         </View>
         <Button title="Save" style={{ marginTop: 16 }} disabled={!bName.trim() || !(Number(bAmt) > 0)} onPress={addRecord} />

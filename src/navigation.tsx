@@ -22,6 +22,8 @@ import { NotificationsScreen } from './screens/NotificationsScreen';
 import { InvestmentsScreen } from './screens/InvestmentsScreen';
 import { MarketsScreen, QuoteScreen } from './screens/MarketsScreen';
 import { CardActivityScreen } from './screens/CardActivityScreen';
+import { BillsScreen } from './screens/BillsScreen';
+import { BackupScreen, SheetAutoSync } from './screens/BackupScreen';
 import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { AllocationScreen } from './screens/AllocationScreen';
@@ -122,12 +124,12 @@ function Tabs() {
 
 // Keeps the phone's reminder schedule in step with settings and data.
 function ReminderSync() {
-  const { notif, profile, loans, cards, months, investments, tx, allocs, ready } = useStore();
+  const { notif, profile, loans, cards, months, investments, tx, allocs, bills, ready } = useStore();
   useEffect(() => {
     if (!ready) return;
-    const t = setTimeout(() => { syncSchedule({ notif, profile, loans, cards, months, investments, tx, allocs }).catch(() => {}); }, 1500);
+    const t = setTimeout(() => { syncSchedule({ notif, profile, loans, cards, months, investments, tx, allocs, bills }).catch(() => {}); }, 1500);
     return () => clearTimeout(t);
-  }, [ready, notif, profile, loans, cards, months, investments, tx, allocs]);
+  }, [ready, notif, profile, loans, cards, months, investments, tx, allocs, bills]);
   return null;
 }
 
@@ -138,6 +140,7 @@ export function AppNavigator() {
   return (
     <NavigationContainer theme={theme}>
       <ReminderSync />
+      <SheetAutoSync />
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen name="Add" component={AddEntryScreen} options={sheet} />
@@ -154,6 +157,9 @@ export function AppNavigator() {
         <Stack.Screen name="Quote" component={QuoteScreen} />
         <Stack.Screen name="Report" component={ReportScreen} />
         <Stack.Screen name="CardActivity" component={CardActivityScreen} />
+        <Stack.Screen name="Entries" component={ActivityScreen} />
+        <Stack.Screen name="Bills" component={BillsScreen} />
+        <Stack.Screen name="Backup" component={BackupScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Allocation" component={AllocationScreen} />
         <Stack.Screen name="EditAlloc" component={EditAllocScreen} options={sheet} />

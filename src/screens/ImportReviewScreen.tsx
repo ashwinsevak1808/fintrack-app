@@ -121,7 +121,7 @@ export function ImportReviewScreen({ navigation, route }: any) {
               {g.bank ? <BankMark name={g.bank} size={34} /> : <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center' }}><Landmark size={16} color={C.navy} /></View>}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: C.ink }} numberOfLines={1}>{srcLabel(g)} · {g.n}</Text>
-                <Text style={{ fontFamily: F.semi, fontSize: 12, color: map[g.key] ? C.ink3 : C.down }} numberOfLines={1}>
+                <Text style={{ fontFamily: F.semi, fontSize: 12, color: map[g.key] ? C.ink3 : C.navy }} numberOfLines={1}>
                   {map[g.key] ? `${g.card ? 'Spends paid from' : 'Goes into'} ${accName(map[g.key])}` : live.length ? 'Pick an account' : 'Add a bank account first'}
                 </Text>
               </View>
@@ -224,7 +224,7 @@ export function ImportReviewScreen({ navigation, route }: any) {
           }}
         />
         <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, backgroundColor: C.bg }}>
-          {missing.length > 0 && <T v="caption" style={{ color: C.down, marginBottom: 8 }}>Pick an account for {srcLabel(missing[0])} first.</T>}
+          {missing.length > 0 && <T v="caption" style={{ color: C.navy, marginBottom: 8 }}>Pick an account for {srcLabel(missing[0])} first.</T>}
           <Button title={chosen.length ? `Import ${chosen.length} ${chosen.length === 1 ? 'entry' : 'entries'}` : changedCards.length ? 'Update cards only' : 'Pick entries to import'}
             disabled={missing.length > 0 || (!chosen.length && !changedCards.length)} onPress={save} />
         </View>

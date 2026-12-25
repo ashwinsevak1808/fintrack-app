@@ -130,7 +130,7 @@ export function AccountScreen({ navigation, route }: any) {
         </>
       )}
 
-      <Section title={`Entries · ${monthName(s.month)}`} />
+      <Section title={`Entries · ${monthName(s.month)}`} action="All entries" onAction={() => navigation.navigate('Entries', { scope: { title: acc.name, sub: 'Every entry in this account', account: acc.id } })} />
       <Card pad={0} style={{ overflow: 'hidden' }}>
         {tx.length ? tx.map((t, i) => (
           <View key={t.id}>

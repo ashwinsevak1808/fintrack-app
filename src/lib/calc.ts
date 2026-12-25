@@ -122,11 +122,24 @@ export function txDelta(t: Tx, accId: string): number {
 export const bankDate = (t: Tx): string | undefined => (t.card ? t.paid : t.date);
 // Card spends not yet paid off.
 export const unpaidCardTx = (tx: Tx[], cardId?: string) => tx.filter((t) => t.card && !t.paid && t.dir === 'out' && (!cardId || t.card === cardId));
-// What you owe on a card: unpaid spends recorded here, or, with none recorded, what the bank last reported.
+// What you owe on a credit card right now. The bank's own figure is the truth when there is one:
+// limit minus the available limit from the latest SMS, else the last statement total. Card spends
+// recorded after that figure was reported are added on top; without any bank figure, it is the
+// sum of spends not marked paid.
 export function cardOwed(c: BankCard, tx: Tx[]) {
-  const linked = tx.some((t) => t.card === c.id);
-  return linked ? unpaidCardTx(tx, c.id).reduce((x, t) => x + t.amount, 0) : cardDue(c);
+  if (c.kind !== 'Credit') return 0;
+  const unpaid = unpaidCardTx(tx, c.id);
+  const sum = (l: Tx[]) => l.reduce((x, t) => x + t.amount, 0);
+  // Figures saved before times were kept: count only spends from after the last SMS sync, or none.
+  const legacy = c.synced ? localStamp(c.synced) : undefined;
+  const after = (stamp?: string) => (stamp ? sum(unpaid.filter((t) => `${t.date}T${t.time ?? '23:59'}` > stamp.slice(0, 16))) : 0);
+  if (c.limit && c.available !== undefined) return Math.max(0, c.limit - c.available) + after(c.availableAt ?? legacy);
+  if (c.outstanding !== undefined) return c.outstanding + after(c.statementAt ?? legacy);
+  return sum(unpaid);
 }
+// Card shows an available limit from SMS but you never entered the total limit, so the exact balance can't be worked out.
+const localStamp = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+export const needsLimit = (c: BankCard) => c.kind === 'Credit' && !c.limit && c.available !== undefined;
 
 export interface AccountMonth { acc: BankAccount; opening: number; closing: number; tin: number; tout: number }
 

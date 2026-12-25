@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { Allocation, BankCard, Investment, Loan, NotifSettings, Profile, Tx } from '../types';
+import { Allocation, BankCard, Bill, Investment, Loan, NotifSettings, Profile, Tx } from '../types';
 import { CATS } from '../data/seed';
 import { addDays } from './format';
 import { addMonths, daysIn, firstName, inr, monthKey, monthName, todayISO } from './format';
@@ -31,7 +31,7 @@ export async function ensurePermission(ask = true): Promise<boolean> {
 const at = (iso: string, hour: number, minute = 0) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), hour, minute);
 const dateTrigger = (d: Date) => ({ type: Notifications.SchedulableTriggerInputTypes.DATE, date: d, channelId: CHANNEL } as const);
 
-export interface ScheduleInput { notif: NotifSettings; profile: Profile; loans: Loan[]; cards: BankCard[]; months: string[]; investments?: Investment[]; tx?: Tx[]; allocs?: Allocation[] }
+export interface ScheduleInput { notif: NotifSettings; profile: Profile; loans: Loan[]; cards: BankCard[]; months: string[]; investments?: Investment[]; tx?: Tx[]; allocs?: Allocation[]; bills?: Bill[] }
 
 // The schedule, in words, for the settings screen.
 export const SCHEDULE_TEXT: Record<keyof Omit<NotifSettings, 'dailyAt'>, string> = {
@@ -44,10 +44,11 @@ export const SCHEDULE_TEXT: Record<keyof Omit<NotifSettings, 'dailyAt'>, string>
   cards: '1st of the month a card expires',
   invest: 'Evening before each SIP day, and 3 days before a card bill is due',
   digest: 'Sundays at 8 PM: where your money went this week',
+  bills: 'The evening before and the morning each bill or subscription is due',
 };
 
 // Clear and rebuild the whole schedule. Cheap, and it keeps everything in step with your data.
-export async function syncSchedule({ notif, profile, loans, cards, months, investments = [], tx = [], allocs = [] }: ScheduleInput) {
+export async function syncSchedule({ notif, profile, loans, cards, months, investments = [], tx = [], allocs = [], bills = [] }: ScheduleInput) {
   if (!native) return;
   if (!(await ensurePermission(false))) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
@@ -88,7 +89,7 @@ export async function syncSchedule({ notif, profile, loans, cards, months, inves
         owed.length ? `₹${inr(owed.reduce((x, l) => x + l.amount - l.returned, 0))} to collect from ${owed.length === 1 ? owed[0].person : `${owed.length} people`}` : '',
         owe.length ? `₹${inr(owe.reduce((x, l) => x + l.amount - l.returned, 0))} to repay` : '',
       ].filter(Boolean);
-      add('Lending check', parts.join(' · '), { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 11, minute: 0, channelId: CHANNEL });
+      add('Money lent & borrowed', parts.join(' · '), { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 11, minute: 0, channelId: CHANNEL });
     }
   }
 
@@ -119,6 +120,17 @@ export async function syncSchedule({ notif, profile, loans, cards, months, inves
       const before = at(addDays(c.dueDate, -3), 10), on = at(c.dueDate, 9);
       if (future(before)) add(`${c.bank} card bill in 3 days`, `₹${inr(due)} due on ${c.dueDate.slice(8)}/${c.dueDate.slice(5, 7)}${c.minDue ? ` (minimum ₹${inr(c.minDue)})` : ''}.`, dateTrigger(before));
       if (future(on)) add(`${c.bank} card bill due today`, `Pay ₹${inr(due)} today to avoid interest.`, dateTrigger(on));
+    }
+  }
+
+  if (notif.bills !== false) {
+    // Bills and subscriptions: the day before and on the morning they're due.
+    for (const b of bills) {
+      if (b.paused) continue;
+      const before = at(addDays(b.next, -1), 19), on = at(b.next, 9);
+      const what = `${b.name} ₹${inr(b.amount)}`;
+      if (future(before)) add(b.autopay ? `${what} goes out tomorrow` : `${what} is due tomorrow`, b.autopay ? 'Autopay: keep the money in the account.' : 'Pay it in FinTrack to record it.', dateTrigger(before));
+      if (future(on)) add(b.autopay ? `${what} goes out today` : `Pay ${what} today`, b.kind === 'sub' ? 'Subscription renews today.' : 'Bill due today.', dateTrigger(on));
     }
   }
 

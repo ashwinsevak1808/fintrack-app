@@ -1,7 +1,7 @@
 import { BankAccount, BankCard, CatId, Tx } from '../types';
 import type { ParsedSms } from './sms';
 import type { StatementRow } from './statement';
-import { hmOf } from './format';
+import { hmOf, stampOf } from './format';
 const isoDay = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // A saved card that matches what an alert names: same last digits, or, without digits, the only credit card of that bank.
@@ -88,14 +88,15 @@ export function applyCardUpdates(cards: BankCard[], ups: CardUpdate[]): BankCard
       const sameBank = (u.bank.split(' ')[0] ?? '').toLowerCase() === (c.bank.split(' ')[0] ?? '').toLowerCase();
       if (!(u.last4 ? u.last4 === c.last4 : sameBank)) continue;
       const cur: BankCard = next ?? c;
-      next = {
-        ...cur,
-        available: u.available ?? cur.available,
-        outstanding: u.total ?? (u.available !== undefined && cur.limit ? Math.max(0, cur.limit - u.available) : cur.outstanding),
-        minDue: u.min ?? cur.minDue,
-        dueDate: u.dueDate ?? cur.dueDate,
-        synced: new Date(u.at).toISOString(),
-      };
+      // Older SMS never overwrite a figure from a newer one.
+      const at = stampOf(u.at);
+      next = { ...cur, synced: new Date(u.at).toISOString() };
+      if (u.available !== undefined && (!cur.availableAt || at >= cur.availableAt)) { next.available = u.available; next.availableAt = at; }
+      if (u.total !== undefined && (!cur.statementAt || at >= cur.statementAt)) {
+        next.outstanding = u.total; next.statementAt = at;
+        if (u.min !== undefined) next.minDue = u.min;
+        if (u.dueDate) next.dueDate = u.dueDate;
+      }
     }
     if (next) changed.push(next);
   }

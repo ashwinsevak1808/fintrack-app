@@ -3,7 +3,7 @@ import { Animated, Easing, Keyboard, Pressable, ScrollView, Text, TextInput, Tex
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, CalendarPlus, ChevronRight, Clock, CreditCard, HandCoins, KeyRound, Landmark, PieChart, QrCode,
-  Search, TrendingUp, User, X,
+  FileSpreadsheet, Receipt, Search, TrendingUp, User, X,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F } from '../theme';
@@ -21,7 +21,9 @@ const SHORTCUTS: { label: string; keys: string; Icon: LucideIcon; go: [string, o
   { label: 'Start this month', keys: 'start new month carry forward record', Icon: CalendarPlus, go: ['StartMonth', { month: monthKey(todayISO()) }] },
   { label: 'Plan the month', keys: 'plan month split allocation budget', Icon: PieChart, go: ['PlanMonth'] },
   { label: 'Investments', keys: 'investments sip mutual fund stocks portfolio', Icon: TrendingUp, go: ['Investments'] },
-  { label: 'Lending', keys: 'lending lent borrowed owe loan', Icon: HandCoins, go: ['Lending'] },
+  { label: 'Money lent & borrowed', keys: 'lending lent borrowed owe loan gave took', Icon: HandCoins, go: ['Lending'] },
+  { label: 'Backup & sync', keys: 'backup sync google sheet excel xlsx export restore drive', Icon: FileSpreadsheet, go: ['Backup'] },
+  { label: 'Bills & subscriptions', keys: 'bills subscriptions netflix rent electricity due pay recurring autopay', Icon: Receipt, go: ['Bills'] },
   { label: 'Reminders', keys: 'notifications reminders alerts', Icon: Bell, go: ['Notifications'] },
   { label: 'Edit profile', keys: 'profile name dob birthday phone email', Icon: User, go: ['EditProfile'] },
   { label: 'Vault', keys: 'vault password epfo login', Icon: KeyRound, go: ['Profile'] },

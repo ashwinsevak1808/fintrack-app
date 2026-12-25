@@ -235,7 +235,7 @@ export function parseSms(sms: { id: string; address: string; body: string; date:
     : /\batm\b/i.test(body) && dir === 'out' ? 'ATM cash'
       : dir === 'in' ? (/\bsalary|sal\b/i.test(body) ? 'Salary' : /interest/i.test(body) ? 'Interest' : `${viaWord || 'Money'} received`)
         : `${viaWord || 'Bank'} ${cardish ? 'spend' : 'payment'}`;
-  const cat: CatId = bankToCard ? 'transfer' : /\batm\b/i.test(body) && dir === 'out' ? 'family' : /interest/i.test(body) && dir === 'in' ? 'other' : guessCat(dir, `${who ?? ''} ${body}`);
+  const cat: CatId = bankToCard ? 'transfer' : /\batm\b/i.test(body) && dir === 'out' ? 'other' : /interest/i.test(body) && dir === 'in' ? 'interest' : guessCat(dir, `${who ?? ''} ${body}`);
 
   return {
     ...base,

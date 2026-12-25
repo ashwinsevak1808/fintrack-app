@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowLeftRight, Briefcase, Check, CalendarDays, ChevronDown, ChevronRight, CreditCard, Landmark, Lock, Plus, RotateCcw, ShoppingBag, TrendingUp, Users, Wallet, Wifi, Zap,
+  ArrowLeftRight, Briefcase, Car, Check, CalendarDays, ChevronDown, ChevronRight, CircleDot, Clapperboard, CreditCard, Fuel, GraduationCap, HeartPulse, House, Landmark, Lock, Percent, Plus, Repeat, RotateCcw,
+  ShoppingBag, ShoppingBasket, Sparkles, TrendingUp, Users, UtensilsCrossed, Wallet, Wifi, Zap,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { Allocation, BankCard, CardTheme, CatId, Tx } from '../types';
@@ -16,8 +17,10 @@ import { BankMark, NetworkMark } from './brand';
 import { Amt, Avatar, Bar, Button, Chip, DropPill, IconCircle, Sheet, T, tap, useRupees } from './kit';
 
 export const CAT_ICON: Record<CatId, LucideIcon> = {
-  family: Users, emi: CreditCard, utility: Zap, invest: TrendingUp, other: ShoppingBag,
-  salary: Landmark, business: Briefcase, refund: RotateCcw, opening: Wallet, transfer: ArrowLeftRight,
+  groceries: ShoppingBasket, dining: UtensilsCrossed, fuel: Fuel, utility: Zap, shopping: ShoppingBag, travel: Car, health: HeartPulse, education: GraduationCap,
+  rent: House, subscriptions: Repeat, entertainment: Clapperboard, personal: Sparkles,
+  family: Users, emi: CreditCard, invest: TrendingUp, other: CircleDot,
+  salary: Landmark, business: Briefcase, refund: RotateCcw, interest: Percent, opening: Wallet, transfer: ArrowLeftRight,
 };
 
 export const useAlloc = () => {
@@ -64,7 +67,7 @@ export function TxRow({ t, onPress, onLongPress, selected, noDate }: { t: Tx; on
         <Amt style={{ fontFamily: F.bold, fontSize: 15, color: isIn ? C.up : C.ink }}>
           {isIn ? '+' : t.dir === 'transfer' ? '' : '−'}{rs(t.amount)}
         </Amt>
-        {card && card.kind === 'Credit' && t.dir === 'out' ? <Text style={{ fontFamily: F.bold, fontSize: 10.5, color: owed ? C.warn : C.up, marginTop: 2 }}>{owed ? 'Unpaid' : 'Paid'}</Text> : null}
+        {card && card.kind === 'Credit' && t.dir === 'out' ? <Text style={{ fontFamily: F.bold, fontSize: 10.5, color: owed ? C.ink3 : C.up, marginTop: 2 }}>{owed ? 'Unpaid' : 'Paid'}</Text> : null}
       </View>
     </Pressable>
   );
