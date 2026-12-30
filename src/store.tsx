@@ -92,6 +92,7 @@ interface Store extends Data {
   removeFolder: (id: string) => void;
   setFolder: (keys: string[], folder: string, on: boolean) => void;
   setPersonNote: (key: string, note: string) => void;
+  setPersonInfo: (key: string, info: { relation?: string; role?: string }) => void;
   removeBill: (id: string) => void;
   payBill: (b: Bill, tx: Tx) => void;
   saveCard: (c: BankCard) => void;
@@ -216,6 +217,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         people[k] = { ...m, folders };
       }
       return { ...d, people };
+    }),
+    setPersonInfo: (key, info) => update((d) => {
+      const m = (d.people ?? {})[key] ?? { folders: [] };
+      const clean = (v?: string) => (v ?? '').trim() || undefined;
+      return { ...d, people: { ...(d.people ?? {}), [key]: { ...m, ...('relation' in info ? { relation: clean(info.relation) } : {}), ...('role' in info ? { role: clean(info.role) } : {}) } } };
     }),
     setPersonNote: (key, note) => update((d) => ({ ...d, people: { ...(d.people ?? {}), [key]: { ...((d.people ?? {})[key] ?? { folders: [] }), note: note.trim() || undefined } } })),
     removeBill: (id) => update((d) => ({ ...d, bills: (d.bills ?? []).filter((b) => b.id !== id) })),

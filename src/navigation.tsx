@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,9 @@ import { BackupScreen, SheetAutoSync } from './screens/BackupScreen';
 import { ContactsScreen } from './screens/ContactsScreen';
 import { ContactScreen } from './screens/ContactScreen';
 import { ContactFolderScreen, DuplicatesScreen } from './screens/ContactFolderScreen';
+import { DialerScreen } from './screens/DialerScreen';
+import { CallsScreen } from './screens/CallsScreen';
+import { CallerInfoSync, PendingOpen } from './ui/calls';
 import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { AllocationScreen } from './screens/AllocationScreen';
@@ -139,11 +142,15 @@ function ReminderSync() {
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, card: C.surface, primary: C.navy, text: C.ink, border: C.line } };
 const sheet = { animation: 'slide_from_bottom' as const };
 
+const navRef = createNavigationContainerRef<any>();
+
 export function AppNavigator() {
   return (
-    <NavigationContainer theme={theme}>
+    <NavigationContainer theme={theme} ref={navRef}>
       <ReminderSync />
       <SheetAutoSync />
+      <CallerInfoSync />
+      <PendingOpen nav={navRef} />
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen name="Add" component={AddEntryScreen} options={sheet} />
@@ -167,6 +174,8 @@ export function AppNavigator() {
         <Stack.Screen name="Contact" component={ContactScreen} />
         <Stack.Screen name="ContactFolder" component={ContactFolderScreen} />
         <Stack.Screen name="Duplicates" component={DuplicatesScreen} />
+        <Stack.Screen name="Dialer" component={DialerScreen} options={sheet} />
+        <Stack.Screen name="Calls" component={CallsScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Allocation" component={AllocationScreen} />
         <Stack.Screen name="EditAlloc" component={EditAllocScreen} options={sheet} />

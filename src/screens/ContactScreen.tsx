@@ -16,14 +16,17 @@ export function ContactScreen({ navigation, route }: any) {
   const s = useStore();
   const rs = useRupees();
   const { contacts, calls } = useContacts();
-  const { folders, of, noteOf } = useFolders();
-  const c: Contact | undefined = contacts.find((x) => x.id === route.params?.id);
+  const { folders, of, noteOf, infoOf } = useFolders();
+  const want = route.params?.number ? digits(route.params.number) : '';
+  const c: Contact | undefined = contacts.find((x) => x.id === route.params?.id) ?? (want ? contacts.find((x) => x.phones.some((p) => digits(p.number) === want)) : undefined);
   const number: string | undefined = c?.phones[0]?.number ?? route.params?.number;
   const [note, setNote] = useState('');
   const [copied, setCopied] = useState('');
   const [ask, setAsk] = useState(false);
   const [editFolder, setEditFolder] = useState<ReturnType<typeof newFolder> | null>(null);
-  useEffect(() => { if (c) setNote(noteOf(c) ?? ''); }, [c?.id]);
+  const [relation, setRelation] = useState('');
+  const [role, setRole] = useState('');
+  useEffect(() => { if (c) { setNote(noteOf(c) ?? ''); const i = infoOf(c); setRelation(i.relation ?? ''); setRole(i.role ?? ''); } }, [c?.id]);
 
   const name = c?.name || number || 'Unknown';
   const mine = new Set((c?.phones ?? (number ? [{ number }] : [])).map((p) => digits(p.number)));
@@ -128,6 +131,19 @@ export function ContactScreen({ navigation, route }: any) {
                 })}
                 <Chip label="New folder" Icon={Plus} onPress={() => setEditFolder(newFolder())} />
               </View>
+            </Card>
+          )}
+
+          {c && (
+            <Card style={{ gap: 6 }}>
+              <T v="title">On the call screen</T>
+              <T v="caption" style={{ marginTop: 4 }}>Relation</T>
+              <TextInput value={relation} onChangeText={setRelation} onEndEditing={() => s.setPersonInfo(c.lookup, { relation })} onBlur={() => s.setPersonInfo(c.lookup, { relation })}
+                placeholder="Brother-in-law, Manager, Plumber…" placeholderTextColor="#B8BDCC" underlineColorAndroid="transparent" selectionColor={C.navy} style={[inputStyle, { fontSize: 14.5 }]} />
+              <T v="caption" style={{ marginTop: 8 }}>Designation</T>
+              <TextInput value={role} onChangeText={setRole} onEndEditing={() => s.setPersonInfo(c.lookup, { role })} onBlur={() => s.setPersonInfo(c.lookup, { role })}
+                placeholder="Senior Manager · Infosys" placeholderTextColor="#B8BDCC" underlineColorAndroid="transparent" selectionColor={C.navy} style={[inputStyle, { fontSize: 14.5 }]} />
+              <T v="caption" style={{ marginTop: 6 }}>Shown big when they call. If empty, the job title saved on the phone is used.</T>
             </Card>
           )}
 

@@ -35,7 +35,11 @@ export function useFolders() {
     return folders.filter((f) => ids.has(f.id));
   };
   const noteOf = (c: Contact) => people[c.lookup]?.note ?? keysOf(c).map((k) => people[k]?.note).find(Boolean);
-  return { folders, of, noteOf };
+  const infoOf = (c: Contact) => {
+    const ms = [people[c.lookup], ...keysOf(c).map((k) => people[k])].filter(Boolean);
+    return { relation: ms.map((m) => m!.relation).find(Boolean), role: ms.map((m) => m!.role).find(Boolean) };
+  };
+  return { folders, of, noteOf, infoOf };
 }
 
 // Initials on a soft navy circle, or the contact's photo.

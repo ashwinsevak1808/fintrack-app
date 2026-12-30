@@ -4,12 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Sharing from 'expo-sharing';
 import {
-  ArrowDownLeft, ArrowUpRight, Check, CheckCheck, Combine, FolderPlus, Pencil, PhoneMissed, PhoneOff, Plus, Search, ShieldCheck, Star, Trash2, UserRound, Users, X,
+  ArrowDownLeft, ArrowUpRight, Check, CheckCheck, Combine, FolderPlus, Grip, Pencil, PhoneMissed, PhoneOff, Plus, Search, ShieldCheck, Star, Trash2, UserRound, Users, X,
 } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { addDays, fmtDay, todayISO } from '../lib/format';
 import {
-  Call, Contact, addOnPhone, askPermissions, callNumber, canSeeCalls, digits, duplicates, fmtDuration, hasContactsPermission, isSample, merge, remove, rename, useContacts,
+  Call, Contact, addOnPhone, askPermissions, callNumber, canSeeCalls, digits, duplicates, fmtDuration, hasContactsPermission, isSample, merge, phoneAppOffered, remove, rename, useContacts,
 } from '../lib/contacts';
 import { useStore } from '../store';
 import { BackButton, Button, Card, Chip, Dialog, IconBtn, IconCircle, T, UnderlineTabs, inputStyle, tap, thud } from '../ui/kit';
@@ -122,6 +122,7 @@ export function ContactsScreen({ navigation, route }: any) {
             <Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 20, letterSpacing: -0.4, color: C.ink }}>Contacts</Text>
             <T v="caption" numberOfLines={1}>{ready ? `${contacts.length} people · ${folders.length} folders` : 'Reading your contacts…'}</T>
           </View>
+          {(phoneAppOffered || isSample) && <IconBtn Icon={Grip} label="Dial pad" onPress={() => navigation.navigate('Dialer')} />}
           {!isSample && <IconBtn Icon={Plus} label="New contact" onPress={() => addOnPhone()} />}
         </View>
       )}

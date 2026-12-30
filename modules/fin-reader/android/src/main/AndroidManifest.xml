@@ -1,1 +1,53 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Only used once you choose FinTrack as the phone's Phone app. -->
+  <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+
+  <application>
+    <service
+      android:name="expo.modules.finreader.FinInCallService"
+      android:permission="android.permission.BIND_INCALL_SERVICE"
+      android:exported="true">
+      <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+      <intent-filter>
+        <action android:name="android.telecom.InCallService" />
+      </intent-filter>
+    </service>
+
+    <activity
+      android:name="expo.modules.finreader.CallActivity"
+      android:exported="false"
+      android:launchMode="singleInstance"
+      android:taskAffinity="com.ashwin.fintrack.call"
+      android:excludeFromRecents="true"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:screenOrientation="portrait"
+      android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+      android:windowSoftInputMode="adjustResize"
+      android:theme="@android:style/Theme.Material.NoActionBar" />
+
+    <activity
+      android:name="expo.modules.finreader.DialerActivity"
+      android:exported="true"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter>
+        <action android:name="android.intent.action.DIAL" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.DIAL" />
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="tel" />
+      </intent-filter>
+    </activity>
+
+    <receiver android:name="expo.modules.finreader.CallActionReceiver" android:exported="false" />
+  </application>
+</manifest>

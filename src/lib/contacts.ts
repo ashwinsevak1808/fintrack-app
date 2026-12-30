@@ -22,7 +22,20 @@ const Native = requireOptionalNativeModule<{
   deleteContacts(ids: string[]): Promise<number>;
   renameContacts(ids: string[], names: string[]): Promise<number>;
   joinContacts(ids: string[]): Promise<number>;
+  phoneApp?(): { supported: boolean; isDefault: boolean; canBlock: boolean };
+  askPhoneApp?(): boolean;
+  openDefaultApps?(): void;
+  sims?(): Sim[];
+  placeCall?(number: string, sim: string | null): boolean;
+  blockNumber?(number: string): boolean;
+  unblockNumber?(number: string): boolean;
+  blockedNumbers?(): Promise<string[]>;
+  setCallerInfo?(json: string): void;
+  takePending?(): string;
+  takeCallNotes?(): string;
 }>('FinReader');
+
+export interface Sim { id: string; label: string; slot: string }
 
 const android = Platform.OS === 'android' && !!Native?.contacts;
 // The browser preview has no phone: it shows made-up sample contacts so the screens can be tried.
@@ -181,4 +194,55 @@ function sampleCalls(): Call[] {
     c(4, '+91 70000 00000', '', 'missed', 9 * h, 0), c(5, '+91 98330 99999', 'Rahul (Office)', 'in', 26 * h, 1260), c(6, '+91 98200 22222', 'Baba', 'out', 30 * h, 48),
     c(7, '+91 98765 66666', 'Neha', 'rejected', 50 * h, 0), c(8, '+91 98200 11111', 'Aai', 'out', 75 * h, 610),
   ];
+}
+
+/* ---------- FinTrack as the Phone app ---------- */
+
+// The call screens need the phone's Phone-app role, which only the build that reads call history offers.
+export const phoneAppOffered = android && canReadCalls && !!Native!.phoneApp;
+export function phoneAppState() {
+  if (!phoneAppOffered) return { supported: false, isDefault: false, canBlock: false };
+  try { return Native!.phoneApp!(); } catch { return { supported: false, isDefault: false, canBlock: false }; }
+}
+export async function askPhoneApp() {
+  if (!phoneAppOffered) return false;
+  await PermissionsAndroid.requestMultiple([P.READ_PHONE_STATE, P.CALL_PHONE, P.READ_CONTACTS, P.READ_CALL_LOG, ...(Number(Platform.Version) >= 33 ? [P.POST_NOTIFICATIONS] : [])]).catch(() => null);
+  return Native!.askPhoneApp!();
+}
+export const openDefaultApps = () => { if (android) Native!.openDefaultApps?.(); };
+export const sims = (): Sim[] => { try { return android ? Native!.sims?.() ?? [] : []; } catch { return []; } };
+export function placeCall(number: string, sim?: string) {
+  const n = number.replace(/[^\d+*#]/g, '');
+  if (!n) return;
+  if (android && Native!.placeCall && Native!.placeCall(n, sim ?? null)) return;
+  callNumber(n);
+}
+export const blockNumber = (n: string) => (android ? !!Native!.blockNumber?.(n) : false);
+export const unblockNumber = (n: string) => (android ? !!Native!.unblockNumber?.(n) : false);
+export const blockedNumbers = async () => (android ? (await Native!.blockedNumbers?.().catch(() => [])) ?? [] : ['+91 70000 00000']);
+export function setCallerInfo(data: unknown) { if (android) { try { Native!.setCallerInfo?.(JSON.stringify(data)); } catch {} } }
+export function takePending(): { screen: string; number: string } | null {
+  if (!android) return null;
+  try { const v = Native!.takePending?.(); return v ? JSON.parse(v) : null; } catch { return null; }
+}
+// Notes typed on the call-ended screen, waiting to be added to the person.
+export function takeCallNotes(): { number: string; text: string; at: number }[] {
+  if (!android) return [];
+  try { const v = Native!.takeCallNotes?.(); return v ? JSON.parse(v) : []; } catch { return []; }
+}
+
+// Dial-pad search: digits typed match a number, or a name through the letters on the keys.
+const KEYS: Record<string, string> = { a: '2', b: '2', c: '2', d: '3', e: '3', f: '3', g: '4', h: '4', i: '4', j: '5', k: '5', l: '5', m: '6', n: '6', o: '6', p: '7', q: '7', r: '7', s: '7', t: '8', u: '8', v: '8', w: '9', x: '9', y: '9', z: '9' };
+const t9 = (w: string) => w.toLowerCase().split('').map((ch) => KEYS[ch] ?? (/[0-9]/.test(ch) ? ch : '')).join('');
+export function dialMatches(list: Contact[], typed: string, max = 4) {
+  const q = typed.replace(/\D/g, '');
+  if (!q) return [];
+  const out: { c: Contact; number: string; how: 'name' | 'number' }[] = [];
+  for (const c of list) {
+    const words = c.name.split(/\s+/).filter(Boolean);
+    const byName = q.length >= 2 && (words.some((w) => t9(w).startsWith(q)) || t9(c.name.replace(/\s+/g, '')).startsWith(q));
+    const p = c.phones.find((x) => x.number.replace(/\D/g, '').includes(q));
+    if (p || (byName && c.phones[0])) out.push({ c, number: (p ?? c.phones[0]).number, how: p && !byName ? 'number' : 'name' });
+  }
+  return out.sort((a, b) => (a.how === b.how ? Number(b.c.starred) - Number(a.c.starred) : a.how === 'name' ? -1 : 1)).slice(0, max);
 }

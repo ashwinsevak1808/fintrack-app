@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { Modal, Pressable, Text, View } from 'react-native';
-import { ArrowLeft, Bell, EyeOff, Phone, Mail, Briefcase, CalendarDays, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart, Receipt, FileSpreadsheet, Contact } from 'lucide-react-native';
+import { ArrowLeft, Bell, EyeOff, Phone, Mail, Briefcase, CalendarDays, FileUp, Fingerprint, HandCoins, KeyRound, Lock, LogOut, Pencil, Plus, ShieldCheck, Trash2, TrendingUp, Wallet, FileDown, CandlestickChart, Receipt, FileSpreadsheet, Contact, PhoneCall } from 'lucide-react-native';
 import { VaultItem } from '../types';
 import { C, F } from '../theme';
 import { ageFrom, fmtDay, initials, uid } from '../lib/format';
@@ -104,6 +104,8 @@ export function ProfileScreen({ navigation }: any) {
         <Row left={<IconCircle Icon={TrendingUp} size={36} square />} title="Investments" sub="Funds, stocks, FDs, PPF, EPF" chevron onPress={() => navigation.navigate('Investments')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Contact} size={36} square />} title="Contacts" sub="Call, folders, recent calls, fix names in bulk" chevron onPress={() => navigation.navigate('Contacts')} />
+        <Divider inset={48} />
+        <Row left={<IconCircle Icon={PhoneCall} size={36} square />} title="Call screen" sub="Your own incoming and outgoing call screen" chevron onPress={() => navigation.navigate('Calls')} />
         <Divider inset={48} />
         <Row left={<IconCircle Icon={Receipt} size={36} square />} title="Bills & subscriptions" sub={`${(s.bills ?? []).length} saved · pay them, get reminded`} chevron onPress={() => navigation.navigate('Bills')} />
         <Divider inset={48} />

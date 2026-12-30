@@ -131,6 +131,23 @@ class FinReaderModule : Module() {
       out
     }
 
+    // FinTrack as the phone's Phone app (call screens, dial pad, blocking).
+    Function("phoneApp") { mapOf("supported" to (android.os.Build.VERSION.SDK_INT >= 26), "isDefault" to PhoneApp.isDefault(ctx()), "canBlock" to PhoneApp.canBlock(ctx())) }
+    Function("askPhoneApp") {
+      val i = PhoneApp.requestIntent(ctx())
+      val act = appContext.currentActivity
+      if (i == null || act == null) false else { act.startActivityForResult(i, 4721); true }
+    }
+    Function("openDefaultApps") { startIntent(PhoneApp.settingsIntent()) }
+    Function("sims") { PhoneApp.sims(ctx()) }
+    Function("placeCall") { number: String, sim: String? -> PhoneApp.place(ctx(), number, sim) }
+    Function("blockNumber") { number: String -> PhoneApp.block(ctx(), number) }
+    Function("unblockNumber") { number: String -> PhoneApp.unblock(ctx(), number) }
+    AsyncFunction("blockedNumbers") { PhoneApp.blocked(ctx()) }
+    Function("setCallerInfo") { json: String -> PhoneApp.writeCallerInfo(ctx(), json) }
+    Function("takePending") { Pending.take(ctx()) ?: "" }
+    Function("takeCallNotes") { Pending.takeNotes(ctx()) }
+
     // Calls straight away when CALL_PHONE is allowed, else opens the dialer with the number in.
     Function("call") { number: String ->
       val direct = has(Manifest.permission.CALL_PHONE)
