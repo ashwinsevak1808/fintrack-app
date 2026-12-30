@@ -6,44 +6,30 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { NavigationContainerRef } from '@react-navigation/native';
 import { F } from '../theme';
 import { useStore } from '../store';
-import { digits, keysOf, phoneAppState, reload, setCallerInfo, takeCallNotes, takePending, useContacts } from '../lib/contacts';
+import { appendNote, digits, keysOf, reload, setAccountPrefs, setCallerInfo, takeCallNotes, takePending, useContacts } from '../lib/contacts';
 
 export const sameName = (a?: string, b?: string) => {
   const x = (a ?? '').trim().toLowerCase(), y = (b ?? '').trim().toLowerCase();
   return x.length >= 3 && y.length >= 3 && (x === y || x.startsWith(y + ' ') || y.startsWith(x + ' '));
 };
 
-// Folder → call screen colours. Family warm, Company blue, Needs green, others violet.
-export const toneOf = (folderIds: string[]) =>
-  folderIds.includes('family') ? 'warm' : folderIds.includes('company') ? 'blue' : folderIds.includes('needs') ? 'green' : 'violet';
+// Top folder → call screen colours: Family warm, Work blue, Education and Gym green, others violet.
+export const toneOf = (labels: string[]) => {
+  const tops = new Set(labels.map((l) => l.split(' / ')[0].toLowerCase()));
+  return tops.has('family') ? 'warm' : tops.has('work') ? 'blue' : tops.has('education') || tops.has('gym') ? 'green' : 'violet';
+};
 
-// Keeps the small file the call screen reads (relation, designation, folders per number) up to date.
-// It stays in FinTrack's private folder on the phone.
-export function CallerInfoSync() {
+// Tells the contacts code (and the call screen) which Google account is yours and which to hide.
+// The call screen reads everything else straight from the phone's contacts.
+export function ContactPrefsSync() {
   const s = useStore();
-  const { contacts } = useContacts();
+  const main = s.contactPrefs?.main ?? '';
+  const hidden = s.contactPrefs?.hidden ?? [];
   useEffect(() => {
-    if (!s.ready || !phoneAppState().isDefault) return;
-    const t = setTimeout(() => {
-      const folders = s.folders ?? [];
-      const people = s.people ?? {};
-      const byNumber: Record<string, { name: string; folders: string[]; relation?: string; role?: string; note?: string; tone: string }> = {};
-      for (const c of contacts) {
-        const metas = [people[c.lookup], ...keysOf(c).map((k) => people[k])].filter(Boolean);
-        const ids = new Set<string>();
-        metas.forEach((m) => m!.folders.forEach((f) => ids.add(f)));
-        const inFolders = folders.filter((f) => ids.has(f.id));
-        const relation = metas.map((m) => m!.relation).find(Boolean);
-        const role = metas.map((m) => m!.role).find(Boolean);
-        const note = metas.map((m) => m!.note).find(Boolean);
-        if (!inFolders.length && !relation && !role) continue;
-        const entry = { name: c.name, folders: inFolders.map((f) => f.name), relation, role, note, tone: toneOf(inFolders.map((f) => f.id)) };
-        for (const p of c.phones) { const d = digits(p.number); if (d) byNumber[d] = entry; }
-      }
-      setCallerInfo({ byNumber, at: Date.now() });
-    }, 1200);
-    return () => clearTimeout(t);
-  }, [s.ready, contacts, s.folders, s.people]);
+    if (!s.ready) return;
+    setAccountPrefs(main, hidden);
+    setCallerInfo({}); // removes the file older builds kept
+  }, [s.ready, main, hidden.join('|')]);
   return null;
 }
 
@@ -58,12 +44,15 @@ export function PendingOpen({ nav }: { nav: React.RefObject<NavigationContainerR
   useEffect(() => {
     const go = () => {
       const { s: st, contacts: cs } = latest.current;
+      // Notes the call screen could not put on the contact itself (no copy in your account yet).
       for (const n of takeCallNotes()) {
         const d = digits(n.number);
         const c = cs.find((x) => x.phones.some((p) => digits(p.number) === d));
+        const line = `${noteDay(n.at)}: ${n.text}`;
+        if (c?.mine) { appendNote(c, line).then(() => reload()).catch(() => {}); continue; }
         const key = c?.lookup ?? 'tel:' + d;
         const old = (st.people ?? {})[key]?.note ?? (c ? keysOf(c).map((k) => st.people?.[k]?.note).find(Boolean) : undefined);
-        st.setPersonNote(key, [`${noteDay(n.at)}: ${n.text}`, old].filter(Boolean).join('\n'));
+        st.setPersonNote(key, [old, line].filter(Boolean).join('\n'));
       }
       const p = takePending();
       if (!p) return;

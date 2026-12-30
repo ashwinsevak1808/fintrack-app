@@ -70,6 +70,6 @@ object PhoneApp {
     out as List<String>
   }.getOrDefault(emptyList())
 
-  // Names, folders, money and notes from FinTrack, read by the call screen. Stays in the app's own folder.
-  fun writeCallerInfo(ctx: Context, json: String) { File(ctx.filesDir, "caller-info.json").writeText(json) }
+  // Older builds kept caller details in a file; the call screen now reads the phone's contacts.
+  fun dropOldCallerInfo(ctx: Context) { runCatching { File(ctx.filesDir, "caller-info.json").delete() } }
 }

@@ -86,6 +86,9 @@ class CallActivity : Activity() {
   private lateinit var folder: TextView
   private lateinit var name: TextView
   private lateinit var role: TextView
+  private lateinit var star: ImageView
+  private lateinit var nick: TextView
+  private lateinit var ctxLine: TextView
   private lateinit var chips: LinearLayout
   private lateinit var mid: FrameLayout
   private lateinit var details: LinearLayout
@@ -275,13 +278,19 @@ class CallActivity : Activity() {
     tag = bold(12.5f, 0xFF111111.toInt()).apply { setPadding(dp(7), 0, 0, 0) }
     tg.addView(tag)
     tagRow.addView(tg, LinearLayout.LayoutParams(-2, dp(28)))
-    folder = semi(12.5f, Ui.white(0.75f)).apply { setPadding(dp(10), 0, 0, 0) }
-    tagRow.addView(folder)
-    identity.addView(tagRow)
+    folder = semi(12.5f, Ui.white(0.75f)).apply { setPadding(dp(10), 0, 0, 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    tagRow.addView(folder, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    star = ImageView(this).apply { setImageDrawable(Ui.icon(this@CallActivity, "star", 0xFFFFD166.toInt())); contentDescription = "Favourite"; visibility = View.GONE }
+    tagRow.addView(star, LinearLayout.LayoutParams(dp(22), dp(22)).apply { leftMargin = dp(8) })
+    identity.addView(tagRow, lp(-1))
     name = heavy(50f).apply { letterSpacing = -0.04f; setLineSpacing(0f, 0.92f); maxLines = 3; ellipsize = TextUtils.TruncateAt.END }
     identity.addView(name, lp(-1, top = dp(12)))
-    role = semi(15f, Ui.white(0.82f)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    nick = med(14f, Ui.white(0.7f)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE }
+    identity.addView(nick, lp(-1, top = dp(6)))
+    role = semi(15f, Ui.white(0.86f)).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     identity.addView(role, lp(-1, top = dp(10)))
+    ctxLine = med(13f, Ui.white(0.62f)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    identity.addView(ctxLine, lp(-1, top = dp(5)))
     content.addView(identity, lp(-1))
 
     chips = col()
@@ -438,7 +447,7 @@ class CallActivity : Activity() {
     head.addView(ImageView(this).apply { setImageBitmap(Ui.avatar(this@CallActivity, c, dp(44), tone.blobs[1], Ui.WHITE)) }, LinearLayout.LayoutParams(dp(44), dp(44)))
     val t = col().apply { setPadding(dp(12), 0, 0, 0) }
     t.addView(heavy(17f).apply { text = c.title; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-    t.addView(med(12.5f, Ui.white(0.7f)).apply { text = listOfNotNull(c.relation, c.folders.firstOrNull()).joinToString(" · ").ifBlank { CallerInfo.pretty(c.number) }; maxLines = 1 })
+    t.addView(med(12.5f, Ui.white(0.7f)).apply { text = listOfNotNull(c.relation, c.folder?.replace(" / ", " › ")).joinToString(" · ").ifBlank { CallerInfo.pretty(c.number) }; maxLines = 1 })
     head.addView(t, weight())
     head.addView(FrameLayout(this).apply { background = Ui.glassOval(this@CallActivity); addView(img("close", 18)); contentDescription = "Close"; tapping(this) { panel = ""; render() } }, LinearLayout.LayoutParams(dp(34), dp(34)))
     details.addView(head, lp(-1))
@@ -584,15 +593,24 @@ class CallActivity : Activity() {
     mono.text = Ui.initials(c.name).ifEmpty { if (c.known || c.name != null) "" else "?" }
     tagDot.background = Ui.oval(tone.dot)
     tag.text = if (conference > 0) "Conference" else c.tag
-    folder.text = if (conference > 0) "" else (if (c.relation != null) c.folders.firstOrNull() ?: "" else c.folders.drop(1).firstOrNull() ?: "")
+    folder.text = if (conference > 0) "" else c.tagSide ?: ""
+    star.visibility = if (c.starred && conference == 0) View.VISIBLE else View.GONE
     val title = if (conference > 0) "Conference call" else c.title
-    name.text = if (c.name != null || conference > 0) title.trim().replaceFirst(" ", "\n") else CallerInfo.pretty(c.number).let { p -> val k = p.lastIndexOf(' '); if (k > 0) p.substring(0, k) + "\n" + p.substring(k + 1) else p }
+    // Last word on its own line: "Dr. Ramesh / Patil", "Rohan / Mehta".
+    val split = { t: String -> val w = t.trim(); val k = w.lastIndexOf(' '); if (k > 0) w.substring(0, k) + "\n" + w.substring(k + 1) else w }
+    name.text = if (c.name != null || conference > 0) split(title) else split(CallerInfo.pretty(c.number))
+    nick.text = c.nickname?.let { "aka $it" } ?: ""
+    nick.visibility = if (c.nickname != null && conference == 0) View.VISIBLE else View.GONE
+    val phone = listOfNotNull(CallerInfo.pretty(c.number).ifBlank { null }, c.label).joinToString(" · ")
     role.text = when {
       conference > 0 -> "$conference people"
       c.role != null -> c.role
-      c.known -> listOfNotNull(CallerInfo.pretty(c.number), c.label).joinToString(" · ")
+      c.known -> phone
       else -> "Mobile · not saved"
     }
+    // Quiet context under it: the first line of the note ("Nandli Sagora") and the number.
+    ctxLine.text = if (conference > 0) "" else listOfNotNull(c.noteLine, if (c.role != null && c.name != null) CallerInfo.pretty(c.number).ifBlank { null } else null).joinToString("  ·  ")
+    ctxLine.visibility = if (ctxLine.text.isNullOrEmpty()) View.GONE else View.VISIBLE
     listOf(bMute, bKeypad, bSpeaker, bHold, bExtra, oSpeaker, oMute).forEach { it.retint() }
     stats = null; chips.removeAllViews()
     val number = c.number
@@ -765,7 +783,8 @@ class CallActivity : Activity() {
     val doSave = {
       val t = input.text.toString().trim()
       if (t.isNotEmpty()) {
-        Pending.addNote(applicationContext, e.number, t)
+        val app = applicationContext
+        Thread { if (!ContactBook.noteAfterCall(app, e.number, t)) Pending.addNote(app, e.number, t) }.start()
         input.setText(""); input.hint = "Saved to ${c.title.substringBefore(' ')}"; input.clearFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
         save.text = "Saved"

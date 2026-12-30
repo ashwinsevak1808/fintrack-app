@@ -31,6 +31,7 @@ export interface Data {
   bills?: Bill[];
   folders?: ContactFolder[];
   people?: Record<string, PersonMeta>;            // contact lookup key -> folders and note
+  contactPrefs?: { main?: string; hidden?: string[] }; // your Google account (the only one FinTrack changes) and accounts to hide; this phone only
   watch?: WatchItem[];                                // stocks and funds you follow                                    // SMS / statement lines already imported, so they never come in twice
 }
 
@@ -91,6 +92,7 @@ interface Store extends Data {
   saveFolder: (f: ContactFolder) => void;
   removeFolder: (id: string) => void;
   setFolder: (keys: string[], folder: string, on: boolean) => void;
+  setContactPrefs: (p: { main?: string; hidden?: string[] }) => void;
   setPersonNote: (key: string, note: string) => void;
   setPersonInfo: (key: string, info: { relation?: string; role?: string }) => void;
   removeBill: (id: string) => void;
@@ -218,6 +220,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return { ...d, people };
     }),
+    setContactPrefs: (p) => update((d) => ({ ...d, contactPrefs: { ...(d.contactPrefs ?? {}), ...p } })),
     setPersonInfo: (key, info) => update((d) => {
       const m = (d.people ?? {})[key] ?? { folders: [] };
       const clean = (v?: string) => (v ?? '').trim() || undefined;

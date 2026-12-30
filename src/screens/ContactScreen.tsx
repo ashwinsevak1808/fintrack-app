@@ -2,36 +2,41 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { ArrowDownLeft, ArrowUpRight, Mail, MessageCircle, MessageSquareText, Pencil, Phone, PhoneMissed, Plus, Star, Trash2, UserPlus } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Lock, Mail, MessageCircle, MessageSquareText, NotebookPen, Pencil, Phone, PhoneMissed, Star, Trash2, UserPlus } from 'lucide-react-native';
 import { C, F, NAVY } from '../theme';
 import { fmtDay } from '../lib/format';
 import { Contact, addOnPhone, callNumber, digits, fmtDuration, isSample, mail, openOnPhone, remove, setStarred, textNumber, useContacts, whatsApp } from '../lib/contacts';
 import { useStore } from '../store';
-import { Amt, BackButton, Card, Chip, IconBtn, T, inputStyle, tap, thud, useRupees } from '../ui/kit';
+import { Amt, BackButton, Button, Card, Chip, Dialog, IconBtn, T, tap, thud, useRupees } from '../ui/kit';
 import { ConfirmSheet } from '../ui/ds';
-import { ContactAvatar, FolderSheet, folderIcon, newFolder, useFolders } from '../ui/contactsui';
+import { ContactAvatar, LabelPickSheet, LabelSheet, accountLabel, labelIcon, useFolders, useLabels } from '../ui/contactsui';
 import { CALL_WORD } from './ContactsScreen';
 
 export function ContactScreen({ navigation, route }: any) {
   const s = useStore();
   const rs = useRupees();
-  const { contacts, calls } = useContacts();
-  const { folders, of, noteOf, infoOf } = useFolders();
+  const { contacts, calls, main } = useContacts();
+  const { of } = useLabels(contacts);
+  const { noteOf } = useFolders();
   const want = route.params?.number ? digits(route.params.number) : '';
   const c: Contact | undefined = contacts.find((x) => x.id === route.params?.id) ?? (want ? contacts.find((x) => x.phones.some((p) => digits(p.number) === want)) : undefined);
   const number: string | undefined = c?.phones[0]?.number ?? route.params?.number;
-  const [note, setNote] = useState('');
   const [copied, setCopied] = useState('');
   const [ask, setAsk] = useState(false);
-  const [editFolder, setEditFolder] = useState<ReturnType<typeof newFolder> | null>(null);
-  const [relation, setRelation] = useState('');
-  const [role, setRole] = useState('');
-  useEffect(() => { if (c) { setNote(noteOf(c) ?? ''); const i = infoOf(c); setRelation(i.relation ?? ''); setRole(i.role ?? ''); } }, [c?.id]);
+  const [pick, setPick] = useState<Contact[] | null>(null);
+  const [newLabel, setNewLabel] = useState(false);
+  const [msg, setMsg] = useState('');
+  const oldNote = c ? noteOf(c) : undefined;
+  const edit = () => navigation.navigate('ContactEdit', { id: c?.id, number: c ? undefined : number });
+  const star = async () => { if (!c) return; try { await setStarred(c, !c.starred); } catch (e: any) { setMsg(e?.message ?? 'Could not change it.'); } };
 
   const name = c?.name || number || 'Unknown';
   const mine = new Set((c?.phones ?? (number ? [{ number }] : [])).map((p) => digits(p.number)));
   const history = calls.filter((k) => mine.has(digits(k.number))).slice(0, 8);
   const inFolders = c ? of(c) : [];
+  const role = c ? [c.job, c.company].filter(Boolean).join(' · ') : '';
+  const shared = !!c && !!main && !c.mine;
+  const otherAccounts = c ? c.accounts.filter((a) => a !== main) : [];
 
   // Money with this person, matched by name.
   const nl = (c?.name ?? '').trim().toLowerCase();
@@ -58,26 +63,44 @@ export function ContactScreen({ navigation, route }: any) {
             <View style={{ height: 60, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <BackButton dark onPress={() => navigation.goBack()} />
               <View style={{ flex: 1 }} />
-              {c && <IconBtn Icon={Star} tone="dark" active={c.starred} label={c.starred ? 'Remove from favourites' : 'Add to favourites'} onPress={() => setStarred(c, !c.starred)} />}
-              {c && !isSample && <IconBtn Icon={Pencil} tone="dark" label="Edit on phone" onPress={() => openOnPhone(c, true)} />}
+              {c && <IconBtn Icon={Star} tone="dark" active={c.starred} label={c.starred ? 'Remove from favourites' : 'Add to favourites'} onPress={star} />}
+              <IconBtn Icon={Pencil} tone="dark" label={c ? 'Edit' : 'Save contact'} onPress={edit} />
             </View>
           </SafeAreaView>
           <View style={{ alignItems: 'center', paddingHorizontal: 24, gap: 8 }}>
             <View style={{ padding: 3, borderRadius: 54, backgroundColor: 'rgba(255,255,255,0.16)' }}><ContactAvatar c={c} name={name} size={96} /></View>
-            <Text numberOfLines={2} style={{ fontFamily: F.bold, fontSize: 24, letterSpacing: -0.5, color: '#fff', textAlign: 'center', marginTop: 4 }}>{name}</Text>
-            {c?.company || c?.job ? <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>{[c.job, c.company].filter(Boolean).join(' · ')}</Text> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+              <Text numberOfLines={2} style={{ flexShrink: 1, fontFamily: F.bold, fontSize: 24, letterSpacing: -0.5, color: '#fff', textAlign: 'center' }}>{name}</Text>
+              {c?.starred && <Star size={18} color="#FFD166" fill="#FFD166" />}
+            </View>
+            {c?.nickname ? <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: -4 }}>aka {c.nickname}</Text> : null}
+            {c?.relation || role ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                {c?.relation ? <View style={{ height: 24, paddingHorizontal: 10, borderRadius: 7, backgroundColor: '#fff', justifyContent: 'center' }}><Text style={{ fontFamily: F.bold, fontSize: 11.5, color: C.navy }}>{c.relation}</Text></View> : null}
+                {role ? <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.8)' }}>{role}</Text> : null}
+              </View>
+            ) : null}
             {!c && <Text style={{ fontFamily: F.semi, fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>Not in your contacts</Text>}
             {inFolders.length > 0 && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 4 }}>
-                {inFolders.map((f) => {
-                  const I = folderIcon(f.icon);
+                {inFolders.map((t) => {
+                  const I = labelIcon(t);
                   return (
-                    <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)' }}>
+                    <Pressable key={t} onPress={() => { tap(); navigation.navigate('ContactFolder', { path: t }); }} accessibilityRole="button"
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)' }}>
                       <I size={12} color="#fff" strokeWidth={2.4} />
-                      <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: '#fff' }}>{f.name}</Text>
-                    </View>
+                      <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: '#fff' }}>{t.replace(/ \/ /g, ' › ')}</Text>
+                    </Pressable>
                   );
                 })}
+              </View>
+            )}
+            {c && main && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+                {shared && <Lock size={11} color="rgba(255,255,255,0.6)" strokeWidth={2.6} />}
+                <Text style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.6)' }}>
+                  {shared ? `In ${otherAccounts.map(accountLabel).join(', ')} only · read only` : `In your account${otherAccounts.length ? ` · also in ${otherAccounts.map(accountLabel).join(', ')}` : ''}`}
+                </Text>
               </View>
             )}
           </View>
@@ -89,7 +112,7 @@ export function ContactScreen({ navigation, route }: any) {
               action(Phone, 'Call', () => callNumber(number)),
               action(MessageSquareText, 'Message', () => textNumber(number)),
               action(MessageCircle, 'WhatsApp', () => whatsApp(number)),
-              c?.emails[0] ? action(Mail, 'Email', () => mail(c.emails[0])) : !c && !isSample ? action(UserPlus, 'Save', () => addOnPhone('', number)) : null,
+              c?.emails[0] ? action(Mail, 'Email', () => mail(c.emails[0])) : !c ? action(UserPlus, 'Save', () => (main || isSample ? edit() : addOnPhone('', number))) : null,
             ] : <T v="label" style={{ padding: 8 }}>No phone number saved for this contact.</T>}
           </Card>
 
@@ -123,37 +146,27 @@ export function ContactScreen({ navigation, route }: any) {
 
           {c && (
             <Card style={{ gap: 12 }}>
-              <T v="title">Folders</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {folders.map((f) => {
-                  const on = inFolders.some((x) => x.id === f.id);
-                  return <Chip key={f.id} label={f.name} Icon={folderIcon(f.icon)} on={on} onPress={() => s.setFolder(on ? [c.lookup, ...c.lookup.split('.')] : [c.lookup], f.id, !on)} />;
-                })}
-                <Chip label="New folder" Icon={Plus} onPress={() => setEditFolder(newFolder())} />
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <T v="title" style={{ flex: 1 }}>Folders</T>
+                {c.mine ? <Pressable onPress={() => { tap(); setPick([c]); }} hitSlop={8}><Text style={{ fontFamily: F.bold, fontSize: 13, color: C.navy }}>Change</Text></Pressable> : null}
               </View>
+              {inFolders.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {inFolders.map((t) => <Chip key={t} label={t.replace(/ \/ /g, ' › ')} Icon={labelIcon(t)} on onPress={() => navigation.navigate('ContactFolder', { path: t })} />)}
+                </View>
+              ) : <T v="caption">Not in any folder yet.</T>}
             </Card>
           )}
 
           {c && (
-            <Card style={{ gap: 6 }}>
-              <T v="title">On the call screen</T>
-              <T v="caption" style={{ marginTop: 4 }}>Relation</T>
-              <TextInput value={relation} onChangeText={setRelation} onEndEditing={() => s.setPersonInfo(c.lookup, { relation })} onBlur={() => s.setPersonInfo(c.lookup, { relation })}
-                placeholder="Brother-in-law, Manager, Plumber…" placeholderTextColor="#B8BDCC" underlineColorAndroid="transparent" selectionColor={C.navy} style={[inputStyle, { fontSize: 14.5 }]} />
-              <T v="caption" style={{ marginTop: 8 }}>Designation</T>
-              <TextInput value={role} onChangeText={setRole} onEndEditing={() => s.setPersonInfo(c.lookup, { role })} onBlur={() => s.setPersonInfo(c.lookup, { role })}
-                placeholder="Senior Manager · Infosys" placeholderTextColor="#B8BDCC" underlineColorAndroid="transparent" selectionColor={C.navy} style={[inputStyle, { fontSize: 14.5 }]} />
-              <T v="caption" style={{ marginTop: 6 }}>Shown big when they call. If empty, the job title saved on the phone is used.</T>
-            </Card>
-          )}
-
-          {c && (
-            <Card style={{ gap: 6 }}>
-              <T v="title">Note</T>
-              <TextInput value={note} onChangeText={setNote} onEndEditing={() => s.setPersonNote(c.lookup, note)} onBlur={() => s.setPersonNote(c.lookup, note)}
-                placeholder="Plumber, comes Sundays. Owes ₹500 from Diwali…" placeholderTextColor="#B8BDCC" multiline underlineColorAndroid="transparent" selectionColor={C.navy}
-                style={[inputStyle, { minHeight: 44, fontSize: 14.5, textAlignVertical: 'top' }]} />
-              <T v="caption">Kept in FinTrack only, not on the phone's contact.</T>
+            <Card style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <NotebookPen size={17} color={C.navy} strokeWidth={2.3} />
+                <T v="title" style={{ flex: 1 }}>Note</T>
+                <Pressable onPress={() => { tap(); edit(); }} hitSlop={8}><Text style={{ fontFamily: F.bold, fontSize: 13, color: C.navy }}>Edit</Text></Pressable>
+              </View>
+              {c.note ? <Text style={{ fontFamily: F.semi, fontSize: 14.5, lineHeight: 21, color: C.ink }}>{c.note}</Text> : <T v="caption">Where they are from, how you know them… The first line shows on the call screen.</T>}
+              {!c.note && oldNote ? <T v="caption">Kept in FinTrack: “{oldNote.split('\n')[0]}”. Edit to save it on the contact.</T> : null}
             </Card>
           )}
 
@@ -197,19 +210,28 @@ export function ContactScreen({ navigation, route }: any) {
             </Card>
           )}
 
-          {c && (
+          {c && !isSample && (
+            <Pressable onPress={() => { tap(); openOnPhone(c, false); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40 }}>
+              <ExternalLink size={15} color={C.ink2} strokeWidth={2.4} />
+              <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.ink2 }}>Open in the phone's Contacts</Text>
+            </Pressable>
+          )}
+          {c && c.mine && (
             <Pressable onPress={() => setAsk(true)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44 }}>
               <Trash2 size={16} color={C.down} strokeWidth={2.4} />
               <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.down }}>Delete contact</Text>
             </Pressable>
           )}
+          {shared && <T v="caption" style={{ textAlign: 'center' }}>This contact is only in a shared account, so FinTrack can't star, move or delete it. Edit saves your own copy.</T>}
         </View>
       </ScrollView>
 
-      <FolderSheet folder={editFolder} onClose={() => setEditFolder(null)} />
+      <LabelPickSheet list={pick} onClose={() => setPick(null)} onNew={() => { setPick(null); setNewLabel(true); }} onDone={setMsg} />
+      <LabelSheet open={newLabel} onClose={() => setNewLabel(false)} onDone={(p) => { if (p && c) setPick([c]); }} />
       <ConfirmSheet visible={ask} onClose={() => setAsk(false)} title={`Delete ${name}?`}
-        sub="Removed from this phone, and from your Google account if contacts sync there. A backup file is kept in FinTrack first."
-        onConfirm={async () => { if (c) { await remove([c]).catch(() => {}); navigation.goBack(); } }} />
+        sub={`Removed from your Google account.${otherAccounts.length ? ` It stays in ${otherAccounts.map(accountLabel).join(', ')}: FinTrack never changes shared accounts.` : ''} A backup file is kept in FinTrack first.`}
+        onConfirm={async () => { if (!c) return; try { await remove([c]); navigation.goBack(); } catch (e: any) { setAsk(false); setMsg(e?.message ?? 'Could not delete it.'); } }} />
+      <Dialog visible={!!msg} onClose={() => setMsg('')} footer={<Button title="OK" size="md" onPress={() => setMsg('')} />}><T v="label">{msg}</T></Dialog>
     </View>
   );
 }

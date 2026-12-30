@@ -25,7 +25,6 @@ import android.telecom.TelecomManager
 import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -76,13 +75,24 @@ object CallManager {
 
 class Caller(
   val number: String, val name: String?, val photo: String?, val label: String?,
-  val folders: List<String>, val relation: String?, val role: String?, val note: String?, val tone: String, val known: Boolean,
+  val folders: List<String>, val relation: String?, val company: String?, val job: String?,
+  val nickname: String?, val note: String?, val starred: Boolean, val tone: String, val known: Boolean,
 ) {
   val title get() = name?.takeIf { it.isNotBlank() } ?: CallerInfo.pretty(number).ifBlank { "Private number" }
-  val tag get() = relation ?: if (known || name != null) folders.firstOrNull() ?: "Contact" else "Not in contacts"
+  // "HOD Computer Science · Chandrabhan Sharma College"
+  val role: String? get() = listOfNotNull(job, company).joinToString(" · ").ifBlank { null }
+  // The one label that best says who this is: Family before Work, Education, Friends…
+  val folder: String? get() = folders.minByOrNull { f -> CallerInfo.ORDER.indexOf(f.substringBefore(" / ").lowercase()).let { if (it < 0) 99 else it } * 10 - f.count { it == '/' } }
+  val folderLeaf get() = folder?.substringAfterLast(" / ")
+  val folderParent get() = folder?.takeIf { it.contains(" / ") }?.substringBeforeLast(" / ")
+  val tag get() = relation ?: folderLeaf ?: if (known) "Contact" else "Not in contacts"
+  // Next to the tag: the folder when the tag is the relation, else the parent folder.
+  val tagSide get() = if (relation != null) folder?.replace(" / ", " › ") else folderParent?.replace(" / ", " › ")
+  val noteLine get() = note?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
 }
 
 object CallerInfo {
+  val ORDER = listOf("family", "work", "education", "friends", "gym", "general")
   fun digits(n: String) = n.filter { it.isDigit() }.takeLast(10)
 
   fun pretty(n: String): String {
@@ -92,11 +102,16 @@ object CallerInfo {
     return n
   }
 
-  private fun extra(ctx: Context, number: String): JSONObject? = runCatching {
-    val f = File(ctx.filesDir, "caller-info.json")
-    if (!f.exists()) return null
-    JSONObject(f.readText()).optJSONObject("byNumber")?.optJSONObject(digits(number))
-  }.getOrNull()
+  fun toneOf(folders: List<String>, known: Boolean): String {
+    if (!known) return "grey"
+    val tops = folders.map { it.substringBefore(" / ").lowercase() }.toSet()
+    return when {
+      "family" in tops -> "warm"
+      "work" in tops -> "blue"
+      "education" in tops || "gym" in tops -> "green"
+      else -> "violet"
+    }
+  }
 
   fun of(ctx: Context, number: String): Caller {
     var name: String? = null; var photo: String? = null; var label: String? = null; var contactId: Long = -1
@@ -112,21 +127,12 @@ object CallerInfo {
         }
       }
     }
-    // Job title and company saved on the phone's contact, if FinTrack has nothing better.
-    var phoneRole: String? = null
-    if (contactId >= 0) runCatching {
-      ctx.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Organization.TITLE, ContactsContract.CommonDataKinds.Organization.COMPANY),
-        "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(contactId.toString(), ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE), null)?.use { c ->
-        if (c.moveToFirst()) phoneRole = listOfNotNull(c.getString(0)?.takeIf { it.isNotBlank() }, c.getString(1)?.takeIf { it.isNotBlank() }).joinToString(" · ").ifBlank { null }
-      }
-    }
-    val x = extra(ctx, number)
-    val folders = mutableListOf<String>()
-    x?.optJSONArray("folders")?.let { a -> for (i in 0 until a.length()) folders.add(a.optString(i)) }
-    fun s(k: String) = x?.optString(k)?.takeIf { it.isNotBlank() && it != "null" }
+    val one = if (contactId >= 0) runCatching { ContactBook.one(ctx, contactId) }.getOrNull() else null
+    val i = one?.info
     val known = name != null
-    return Caller(number, name ?: s("name"), photo, label, folders, s("relation"), s("role") ?: phoneRole, s("note"),
-      s("tone") ?: if (known) "violet" else "grey", known)
+    val folders = one?.folders.orEmpty()
+    if (i?.displayMine == true) name = i.display ?: name
+    return Caller(number, name, photo, label, folders, i?.relation, i?.company, i?.title, i?.nickname, i?.note, one?.starred == true, toneOf(folders, known), known)
   }
 
   fun simLabel(ctx: Context, handle: PhoneAccountHandle?): String? {

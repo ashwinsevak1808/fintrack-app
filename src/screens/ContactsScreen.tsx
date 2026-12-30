@@ -4,17 +4,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Sharing from 'expo-sharing';
 import {
-  ArrowDownLeft, ArrowUpRight, Check, CheckCheck, Combine, FolderPlus, Grip, Pencil, PhoneMissed, PhoneOff, Plus, Search, ShieldCheck, Star, Trash2, UserRound, Users, X,
+  ArrowDownLeft, ArrowUpRight, Check, CheckCheck, CircleUserRound, Combine, FolderInput, FolderPlus, Grip, Pencil, PhoneMissed, PhoneOff, Plus, Search, ShieldCheck, Star, Trash2, UserRound, Users, X,
 } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { addDays, fmtDay, todayISO } from '../lib/format';
 import {
-  Call, Contact, addOnPhone, askPermissions, callNumber, canSeeCalls, digits, duplicates, fmtDuration, hasContactsPermission, isSample, merge, phoneAppOffered, remove, rename, useContacts,
+  Call, Contact, FolderNode, GOOGLE, askPermissions, callNumber, canSeeCalls, digits, duplicates, findFolder, fmtDuration, hasContactsPermission, isSample, matches, merge, phoneAppOffered, remove, rename, setLabel, useContacts,
 } from '../lib/contacts';
 import { useStore } from '../store';
 import { BackButton, Button, Card, Chip, Dialog, IconBtn, IconCircle, T, UnderlineTabs, inputStyle, tap, thud } from '../ui/kit';
 import { ConfirmSheet } from '../ui/ds';
-import { CallBtn, ContactAvatar, DEFAULT_FOLDERS, FixNamesSheet, FolderPickSheet, FolderSheet, FolderTile, MiniFolder, NewFolderTile, folderIcon, newFolder, useFolders } from '../ui/contactsui';
+import { AccountsSheet, CallBtn, ContactAvatar, FixNamesSheet, FolderTile, LabelPickSheet, LabelSheet, MiniFolder, NewFolderTile, ReadOnlyTag, accountLabel, labelIcon, useFolders, useLabels } from '../ui/contactsui';
 
 type Tab = 'people' | 'recents' | 'folders';
 const isoOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -25,8 +25,9 @@ export const CALL_WORD: Record<Call['type'], string> = { in: 'Incoming', out: 'O
 export function ContactsScreen({ navigation, route }: any) {
   const s = useStore();
   const { width } = useWindowDimensions();
-  const { ready, contacts, calls, byNumber, reload } = useContacts();
-  const { folders, of } = useFolders();
+  const { ready, contacts, calls, byNumber, reload, accounts, main } = useContacts();
+  const { tree, flat, of } = useLabels(contacts);
+  const old = useFolders();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [callsOn, setCallsOn] = useState(false);
@@ -34,16 +35,16 @@ export function ContactsScreen({ navigation, route }: any) {
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState<string>('all');
   const [sel, setSel] = useState<Set<string> | null>(null);
+  const [acct, setAcct] = useState<string>('all');
   const [callFilter, setCallFilter] = useState<'all' | 'missed' | 'in' | 'out'>('all');
-  const [editFolder, setEditFolder] = useState<ReturnType<typeof newFolder> | null>(null);
+  const [label, setLabelSheet] = useState<{ path?: string; parent?: string } | null>(null);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const [pick, setPick] = useState<Contact[] | null>(null);
   const [fix, setFix] = useState<Contact[] | null>(null);
   const [ask, setAsk] = useState<{ kind: 'delete' | 'merge'; list: Contact[] } | null>(null);
   const [done, setDone] = useState<{ text: string; file?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // First visit: Family, Company and Needs are ready to fill.
-  useEffect(() => { if (s.ready && s.folders === undefined) DEFAULT_FOLDERS.forEach((f) => s.saveFolder(f)); }, [s.ready]);
   useEffect(() => { hasContactsPermission().then(setAllowed); canSeeCalls().then(setCallsOn); }, []);
   // Coming back from the phone's own contact editor: read the list again.
   useFocusEffect(useCallback(() => { if (allowed) reload(); return () => setSel(null); }, [allowed]));
@@ -55,23 +56,40 @@ export function ContactsScreen({ navigation, route }: any) {
     if (r === 'granted') reload();
   };
 
-  const ql = q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
-  const match = (c: Contact) => !ql || c.name.toLowerCase().includes(ql) || (c.company ?? '').toLowerCase().includes(ql) || (qd.length >= 3 && c.phones.some((p) => p.number.replace(/\D/g, '').includes(qd)));
-  const list = contacts.filter((c) => match(c) && (folder === 'all' || (folder === 'none' ? of(c).length === 0 : of(c).some((f) => f.id === folder))));
+  const node = folder !== 'all' && folder !== 'none' ? findFolder(tree, folder) : undefined;
+  const inFolder = useMemo(() => new Set(node?.all.map((c) => c.id) ?? []), [node]);
+  const acctList = accounts.filter((a) => contacts.some((c) => c.accounts.includes(a.name)));
+  const list = contacts.filter((c) => (acct === 'all' || c.accounts.includes(acct)) && (folder === 'all' || (folder === 'none' ? of(c).length === 0 : inFolder.has(c.id))) && matches(c, q, of(c)));
   const favs = contacts.filter((c) => c.starred);
   const dupes = useMemo(() => duplicates(contacts), [contacts]);
+  // Starred people are pinned at the top, then A to Z.
   const groups = useMemo(() => {
     const m = new Map<string, Contact[]>();
-    for (const c of list) { const L = /^[a-z]/i.test(c.name) ? c.name[0].toUpperCase() : '#'; m.set(L, [...(m.get(L) ?? []), c]); }
-    return [...m.entries()].sort(([a], [b]) => (a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b)));
-  }, [list]);
+    const pinned = !q.trim() ? list.filter((c) => c.starred) : [];
+    for (const c of list) { if (pinned.includes(c)) continue; const L = /^[a-z]/i.test(c.name) ? c.name[0].toUpperCase() : '#'; m.set(L, [...(m.get(L) ?? []), c]); }
+    const az = [...m.entries()].sort(([a], [b]) => (a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b)));
+    return pinned.length ? [['Starred', pinned] as [string, Contact[]], ...az] : az;
+  }, [list, q]);
+  const topOf = folder === 'all' || folder === 'none' ? undefined : findFolder(tree, folder.split(' / ')[0]);
+  // FinTrack folders from older builds, which can be copied to Google labels.
+  const oldFolders = old.folders.map((f) => ({ f, people: contacts.filter((c) => old.of(c).some((x) => x.id === f.id)) })).filter((x) => x.people.length);
+  const copyOld = () => run(async () => {
+    let skipped = 0;
+    for (const { f, people } of oldFolders) { const r = await setLabel(people.filter((c) => c.mine), f.name, true); skipped += people.filter((c) => !c.mine).length + r.skipped; }
+    oldFolders.forEach(({ f }) => s.removeFolder(f.id));
+    return { skipped };
+  }, `Copied ${oldFolders.length} ${oldFolders.length === 1 ? 'folder' : 'folders'} to your Google labels.`);
   const selList = contacts.filter((c) => sel?.has(c.id));
   const toggle = (c: Contact) => setSel((cur) => { const n = new Set(cur ?? []); n.has(c.id) ? n.delete(c.id) : n.add(c.id); return n; });
   const open = (c: Contact) => navigation.navigate('Contact', { id: c.id });
 
-  const run = async (fn: () => Promise<string | undefined>, text: string) => {
+  const run = async (fn: () => Promise<{ file?: string; skipped?: number } | string | undefined | void>, text: string) => {
     setBusy(true);
-    try { const file = await fn(); thud(); setSel(null); setDone({ text, file }); }
+    try {
+      const r = await fn(); thud(); setSel(null);
+      const o = typeof r === 'object' && r ? r : { file: r || undefined };
+      setDone({ text: text + (o.skipped ? ` ${o.skipped} left as they are: only in a shared account, which FinTrack never changes.` : ''), file: o.file });
+    }
     catch (e: any) { setDone({ text: e?.message?.includes('Permission') ? 'FinTrack is not allowed to change contacts. Allow “Contacts” for FinTrack in the phone settings.' : e?.message ?? 'Could not change the contacts.' }); }
     finally { setBusy(false); }
   };
@@ -81,6 +99,7 @@ export function ContactsScreen({ navigation, route }: any) {
   const row = (c: Contact, i: number) => {
     const on = sel?.has(c.id);
     const fs = of(c);
+    const role = [c.job, c.company].filter(Boolean).join(' · ');
     return (
       <Pressable key={c.id} onPress={() => { tap(); sel ? toggle(c) : open(c); }} onLongPress={() => { tap(); setSel(new Set([...(sel ?? []), c.id])); }} delayLongPress={300}
         accessibilityRole="button" accessibilityLabel={c.name}
@@ -94,10 +113,14 @@ export function ContactsScreen({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.bold, fontSize: 15, color: C.ink }}>{c.name || c.phones[0]?.number || 'No name'}</Text>
             {c.starred && <Star size={12} color={C.navy} fill={C.navy} />}
+            {!!main && !c.mine && <ReadOnlyTag />}
           </View>
-          <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: 12, color: C.ink3, marginTop: 1 }}>
-            {[fs.map((f) => f.name).join(', '), c.company, !fs.length && !c.company ? c.phones[0]?.number : ''].filter(Boolean).join(' · ') || 'No number'}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            {c.relation ? <View style={{ height: 18, paddingHorizontal: 6, borderRadius: 5, backgroundColor: '#EEF1FA', justifyContent: 'center' }}><Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 10.5, color: C.navy }}>{c.relation}</Text></View> : null}
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.semi, fontSize: 12, color: C.ink3 }}>
+              {[c.nickname ? `aka ${c.nickname}` : '', role || fs.map((f) => f.split(' / ').pop()).join(', ') || c.phones[0]?.number || 'No number'].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
         </View>
         {!sel && c.phones[0] && <CallBtn onPress={() => callNumber(c.phones[0].number)} label={`Call ${c.name}`} />}
       </Pressable>
@@ -120,10 +143,11 @@ export function ContactsScreen({ navigation, route }: any) {
           <BackButton onPress={() => navigation.goBack()} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 20, letterSpacing: -0.4, color: C.ink }}>Contacts</Text>
-            <T v="caption" numberOfLines={1}>{ready ? `${contacts.length} people · ${folders.length} folders` : 'Reading your contacts…'}</T>
+            <T v="caption" numberOfLines={1}>{ready ? `${contacts.length} people · ${flat.length} folders` : 'Reading your contacts…'}</T>
           </View>
+          <IconBtn Icon={CircleUserRound} label="Accounts" onPress={() => setAccountsOpen(true)} />
           {(phoneAppOffered || isSample) && <IconBtn Icon={Grip} label="Dial pad" onPress={() => navigation.navigate('Dialer')} />}
-          {!isSample && <IconBtn Icon={Plus} label="New contact" onPress={() => addOnPhone()} />}
+          <IconBtn Icon={Plus} label="New contact" onPress={() => (main || isSample ? navigation.navigate('ContactEdit', {}) : setAccountsOpen(true))} />
         </View>
       )}
       {sel ? (
@@ -138,12 +162,12 @@ export function ContactsScreen({ navigation, route }: any) {
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.surface }}>
             <Search size={17} color={C.ink3} strokeWidth={2.4} />
-            <TextInput value={q} onChangeText={setQ} placeholder="Search name, number or company" placeholderTextColor="#A9B0C2" underlineColorAndroid="transparent" selectionColor={C.navy}
+            <TextInput value={q} onChangeText={setQ} placeholder="Search name, number, note…" placeholderTextColor="#A9B0C2" underlineColorAndroid="transparent" selectionColor={C.navy}
               style={[inputStyle, { flex: 1, minWidth: 0, fontSize: 15, paddingVertical: 0, height: 46 }]} />
             {q ? <Pressable accessibilityLabel="Clear" hitSlop={10} onPress={() => setQ('')}><X size={16} color={C.ink3} strokeWidth={2.6} /></Pressable> : null}
           </View>
           <UnderlineTabs style={{ marginTop: 10 }} value={tab} onChange={(t) => { setTab(t); setSel(null); }}
-            items={[['people', 'People', contacts.length], ['recents', 'Recents'], ['folders', 'Folders', folders.length]]} />
+            items={[['people', 'People', contacts.length], ['recents', 'Recents'], ['folders', 'Folders', flat.length]]} />
         </>
       )}
     </View>
@@ -155,6 +179,22 @@ export function ContactsScreen({ navigation, route }: any) {
         <View style={{ padding: 12, borderRadius: 10, backgroundColor: C.mist }}>
           <T v="caption" style={{ color: C.navy, fontFamily: F.semi }}>Preview with sample contacts. On your phone this shows your real contacts.</T>
         </View>
+      )}
+      {!isSample && ready && !main && accounts.some((a) => a.type === GOOGLE) && (
+        <Pressable onPress={() => { tap(); setAccountsOpen(true); }} accessibilityRole="button"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: C.navy, opacity: pressed ? 0.9 : 1 })}>
+          <IconCircle Icon={CircleUserRound} size={38} square bg="rgba(255,255,255,0.14)" color="#fff" />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: '#fff' }}>Which Google account is yours?</Text>
+            <Text style={{ fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 }}>FinTrack will only change contacts there. Shared accounts stay untouched.</Text>
+          </View>
+        </Pressable>
+      )}
+      {acctList.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Chip label="All accounts" on={acct === 'all'} onPress={() => setAcct('all')} />
+          {acctList.map((a) => <Chip key={a.name + a.type} label={`${a.name === main ? 'Yours · ' : ''}${accountLabel(a.name)} ${contacts.filter((c) => c.accounts.includes(a.name)).length}`} on={acct === a.name} onPress={() => setAcct(acct === a.name ? 'all' : a.name)} />)}
+        </ScrollView>
       )}
       {!q && favs.length > 0 && folder === 'all' && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
@@ -168,10 +208,16 @@ export function ContactsScreen({ navigation, route }: any) {
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
         <MiniFolder id="all" label="Everyone" count={contacts.length} Icon={Users} on={folder === 'all'} onPress={() => setFolder('all')} />
-        {folders.map((f, i) => <MiniFolder key={f.id} id={f.id} shade={i} label={f.name} count={contacts.filter((c) => of(c).some((x) => x.id === f.id)).length} Icon={folderIcon(f.icon)} on={folder === f.id} onPress={() => setFolder(folder === f.id ? 'all' : f.id)} />)}
+        {tree.map((f, i) => <MiniFolder key={f.path} id={f.path} shade={i} label={f.name} count={f.all.length} Icon={labelIcon(f.path)} on={topOf?.path === f.path} onPress={() => setFolder(topOf?.path === f.path && folder === f.path ? 'all' : f.path)} />)}
         <MiniFolder id="none" label="No folder" count={contacts.filter((c) => of(c).length === 0).length} Icon={UserRound} on={folder === 'none'} onPress={() => setFolder(folder === 'none' ? 'all' : 'none')} />
-        <MiniFolder id="add" label="New folder" Icon={Plus} on={false} onPress={() => setEditFolder(newFolder())} />
+        <MiniFolder id="add" label="New folder" Icon={Plus} on={false} onPress={() => (main || isSample ? setLabelSheet({}) : setAccountsOpen(true))} />
       </ScrollView>
+      {topOf && topOf.children.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Chip label={`All ${topOf.name} ${topOf.all.length}`} on={folder === topOf.path} onPress={() => setFolder(topOf.path)} />
+          {topOf.children.map((ch) => <Chip key={ch.path} label={`${ch.name} ${ch.all.length}`} Icon={labelIcon(ch.path)} on={folder === ch.path || folder.startsWith(ch.path + ' / ')} onPress={() => setFolder(folder === ch.path ? topOf.path : ch.path)} />)}
+        </ScrollView>
+      )}
       {!q && folder === 'all' && dupes.length > 0 && (
         <Pressable onPress={() => { tap(); navigation.navigate('Duplicates'); }} accessibilityRole="button"
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: C.surface, opacity: pressed ? 0.8 : 1 })}>
@@ -194,12 +240,15 @@ export function ContactsScreen({ navigation, route }: any) {
         <Card style={{ marginTop: 16, alignItems: 'center', gap: 6 }}>
           <IconCircle Icon={UserRound} size={48} />
           <T v="title">{q ? `No one matches “${q}”` : folder !== 'all' ? 'No one in this folder yet' : 'No contacts on this phone'}</T>
-          {folder !== 'all' && folder !== 'none' && <Button title="Add people" size="sm" kind="tonal" onPress={() => navigation.navigate('ContactFolder', { id: folder })} />}
+          {folder !== 'all' && folder !== 'none' && <Button title="Open folder" size="sm" kind="tonal" onPress={() => navigation.navigate('ContactFolder', { path: folder })} />}
         </Card>
       ) : undefined}
       renderItem={({ item: [L, cs] }) => (
         <View style={{ marginTop: 14 }}>
-          <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.navy, marginBottom: 6, marginLeft: 4 }}>{L}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6, marginLeft: 4 }}>
+            {L === 'Starred' && <Star size={12} color={C.navy} fill={C.navy} />}
+            <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.navy }}>{L}</Text>
+          </View>
           <View style={{ borderRadius: 14, backgroundColor: C.surface, overflow: 'hidden' }}>{cs.map(row)}</View>
         </View>
       )} />
@@ -260,13 +309,21 @@ export function ContactsScreen({ navigation, route }: any) {
   const tileW = Math.floor((Math.min(width, 520) - 40 - 14) / 2);
   const folderView = (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, paddingBottom: 40 }}>
+      {oldFolders.length > 0 && !isSample && (
+        <Card style={{ gap: 10, marginBottom: 18 }}>
+          <IconCircle Icon={FolderInput} square />
+          <T v="title">Move your FinTrack folders to Google</T>
+          <T v="label">{oldFolders.map((x) => `${x.f.name} (${x.people.length})`).join(', ')} {oldFolders.length === 1 ? 'was' : 'were'} kept in FinTrack only. Copy {oldFolders.length === 1 ? 'it' : 'them'} to labels in your Google account so they show in Google Contacts and on the call screen.</T>
+          <Button title={main ? 'Copy to Google labels' : 'Pick your account first'} size="md" onPress={() => (main ? copyOld() : setAccountsOpen(true))} />
+        </Card>
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 18 }}>
-        {folders.map((f, i) => (
-          <FolderTile key={f.id} f={f} index={i} width={tileW} people={contacts.filter((c) => of(c).some((x) => x.id === f.id))} onPress={() => navigation.navigate('ContactFolder', { id: f.id })} />
+        {tree.map((f, i) => (
+          <FolderTile key={f.path} f={f} index={i} width={tileW} onPress={() => navigation.navigate('ContactFolder', { path: f.path })} />
         ))}
-        <NewFolderTile width={tileW} onPress={() => setEditFolder(newFolder())} />
+        <NewFolderTile width={tileW} onPress={() => (main || isSample ? setLabelSheet({}) : setAccountsOpen(true))} />
       </View>
-      <T v="caption" style={{ marginTop: 18, textAlign: 'center' }}>Folders live in FinTrack. A person can be in more than one.</T>
+      <T v="caption" style={{ marginTop: 18, textAlign: 'center' }}>Folders are your Google Contacts labels. Open one to see the folders inside it. A person can be in more than one.</T>
     </ScrollView>
   );
 
@@ -292,14 +349,15 @@ export function ContactsScreen({ navigation, route }: any) {
       {header}
       {tab === 'people' ? people : tab === 'recents' ? recents : folderView}
 
-      <FolderSheet folder={editFolder} onClose={() => setEditFolder(null)} />
-      <FolderPickSheet list={pick} onClose={() => { setPick(null); setSel(null); }} onNew={() => { setPick(null); setEditFolder(newFolder()); }} />
+      <LabelSheet open={!!label} path={label?.path} parent={label?.parent} onClose={() => setLabelSheet(null)} />
+      <AccountsSheet open={accountsOpen} onClose={() => setAccountsOpen(false)} />
+      <LabelPickSheet list={pick} onClose={() => { setPick(null); setSel(null); }} onNew={() => { setPick(null); setLabelSheet({}); }} onDone={(text) => setDone({ text })} />
       <FixNamesSheet list={fix} onClose={() => setFix(null)} onApply={(changes) => { setFix(null); run(() => rename(changes), `Renamed ${changes.length} ${changes.length === 1 ? 'contact' : 'contacts'}.`); }} />
       <ConfirmSheet visible={!!ask} onClose={() => setAsk(null)}
         title={ask?.kind === 'merge' ? `Merge ${ask.list.length} contacts into one?` : `Delete ${ask?.list.length} ${ask?.list.length === 1 ? 'contact' : 'contacts'}?`}
         sub={ask?.kind === 'merge'
           ? `${ask.list.map((c) => c.name).slice(0, 4).join(', ')}${ask.list.length > 4 ? '…' : ''} become one contact with all their numbers. A backup file is saved first.`
-          : `They are removed from this phone${isSample ? '' : ', and from your Google account if your contacts sync there'}. A backup .vcf file is saved first so you can bring them back.`}
+          : `Removed from your Google account${main ? ` (${main})` : ''}. Copies in shared accounts are never touched. A backup .vcf file is saved first so you can bring them back.`}
         confirm={ask?.kind === 'merge' ? 'Merge' : 'Delete'}
         onConfirm={() => { const a = ask!; run(() => (a.kind === 'merge' ? merge(a.list) : remove(a.list)), a.kind === 'merge' ? `Merged ${a.list.length} contacts.` : `Deleted ${a.list.length} ${a.list.length === 1 ? 'contact' : 'contacts'}.`); }} />
       <Dialog visible={!!done || busy} onClose={() => !busy && setDone(null)}

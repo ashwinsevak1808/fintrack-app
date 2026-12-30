@@ -28,8 +28,9 @@ import { ContactsScreen } from './screens/ContactsScreen';
 import { ContactScreen } from './screens/ContactScreen';
 import { ContactFolderScreen, DuplicatesScreen } from './screens/ContactFolderScreen';
 import { DialerScreen } from './screens/DialerScreen';
+import { ContactEditScreen } from './screens/ContactEditScreen';
 import { CallsScreen } from './screens/CallsScreen';
-import { CallerInfoSync, PendingOpen } from './ui/calls';
+import { ContactPrefsSync, PendingOpen } from './ui/calls';
 import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { AllocationScreen } from './screens/AllocationScreen';
@@ -149,7 +150,7 @@ export function AppNavigator() {
     <NavigationContainer theme={theme} ref={navRef}>
       <ReminderSync />
       <SheetAutoSync />
-      <CallerInfoSync />
+      <ContactPrefsSync />
       <PendingOpen nav={navRef} />
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="Tabs" component={Tabs} />
@@ -174,6 +175,7 @@ export function AppNavigator() {
         <Stack.Screen name="Contact" component={ContactScreen} />
         <Stack.Screen name="ContactFolder" component={ContactFolderScreen} />
         <Stack.Screen name="Duplicates" component={DuplicatesScreen} />
+        <Stack.Screen name="ContactEdit" component={ContactEditScreen} />
         <Stack.Screen name="Dialer" component={DialerScreen} options={sheet} />
         <Stack.Screen name="Calls" component={CallsScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />

@@ -65,50 +65,11 @@ class FinReaderModule : Module() {
     // The "-sms" build also lists READ_CALL_LOG, for the Recents list.
     Function("callLogDeclared") { declared(Manifest.permission.READ_CALL_LOG) }
 
-    // Every contact with its numbers, emails and company, A to Z.
-    AsyncFunction("contacts") {
+    // Every contact with its numbers, organization, relation, nickname, note and labels, A to Z,
+    // plus the labels (groups) and accounts. `main` is the Google account FinTrack writes to.
+    AsyncFunction("contacts") { main: String ->
       need(Manifest.permission.READ_CONTACTS)
-      val cr = ctx().contentResolver
-      val byId = LinkedHashMap<Long, MutableMap<String, Any>>()
-      val phones = HashMap<Long, ArrayList<Map<String, String>>>()
-      val seen = HashMap<Long, HashSet<String>>()
-      val emails = HashMap<Long, ArrayList<String>>()
-      cr.query(
-        ContactsContract.Contacts.CONTENT_URI,
-        arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.PHOTO_THUMBNAIL_URI),
-        null, null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " COLLATE LOCALIZED ASC"
-      )?.use { c ->
-        while (c.moveToNext()) {
-          val id = c.getLong(0)
-          val m = mutableMapOf<String, Any>("id" to id.toString(), "lookup" to (c.getString(1) ?: id.toString()), "name" to (c.getString(2) ?: ""), "starred" to (c.getInt(3) == 1))
-          c.getString(4)?.let { m["photo"] = it }
-          byId[id] = m
-        }
-      }
-      cr.query(
-        ContactsContract.Data.CONTENT_URI,
-        arrayOf(ContactsContract.Data.CONTACT_ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2, ContactsContract.Data.DATA3, ContactsContract.Data.DATA4),
-        "${ContactsContract.Data.MIMETYPE} IN (?,?,?)", arrayOf(Phone.CONTENT_ITEM_TYPE, Email.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE), null
-      )?.use { c ->
-        while (c.moveToNext()) {
-          val id = c.getLong(0)
-          val m = byId[id] ?: continue
-          val v = c.getString(2) ?: continue
-          when (c.getString(1)) {
-            Phone.CONTENT_ITEM_TYPE -> {
-              val digits = v.filter { it.isDigit() }.takeLast(10)
-              if (seen.getOrPut(id) { HashSet() }.add(digits)) {
-                val type = if (c.isNull(3)) Phone.TYPE_OTHER else c.getInt(3)
-                val label = Phone.getTypeLabel(ctx().resources, type, c.getString(4) ?: "").toString()
-                phones.getOrPut(id) { ArrayList() }.add(mapOf("number" to v, "label" to label))
-              }
-            }
-            Email.CONTENT_ITEM_TYPE -> { val l = emails.getOrPut(id) { ArrayList() }; if (!l.contains(v)) l.add(v) }
-            Organization.CONTENT_ITEM_TYPE -> { m["company"] = v; val t = c.getString(5); if (t != null) m["job"] = t }
-          }
-        }
-      }
-      byId.map { (id, m) -> m["phones"] = phones[id] ?: ArrayList<Map<String, String>>(); m["emails"] = emails[id] ?: ArrayList<String>(); m }
+      ContactBook.readAll(ctx(), main.ifBlank { null })
     }
 
     // Recent calls, newest first.
@@ -144,7 +105,7 @@ class FinReaderModule : Module() {
     Function("blockNumber") { number: String -> PhoneApp.block(ctx(), number) }
     Function("unblockNumber") { number: String -> PhoneApp.unblock(ctx(), number) }
     AsyncFunction("blockedNumbers") { PhoneApp.blocked(ctx()) }
-    Function("setCallerInfo") { json: String -> PhoneApp.writeCallerInfo(ctx(), json) }
+    Function("setCallerInfo") { _: String -> PhoneApp.dropOldCallerInfo(ctx()) }
     Function("takePending") { Pending.take(ctx()) ?: "" }
     Function("takeCallNotes") { Pending.takeNotes(ctx()) }
 
@@ -169,10 +130,31 @@ class FinReaderModule : Module() {
       startIntent(i)
     }
 
-    AsyncFunction("setStarred") { id: String, starred: Boolean ->
+    // All writes below change only the main Google account's copy of a contact.
+    AsyncFunction("setStarred") { id: String, starred: Boolean, main: String ->
       need(Manifest.permission.WRITE_CONTACTS)
-      val v = ContentValues().apply { put(ContactsContract.Contacts.STARRED, if (starred) 1 else 0) }
-      ctx().contentResolver.update(ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong()), v, null, null)
+      ContactBook.star(ctx(), id, starred, main)
+    }
+    Function("setMainAccount") { v: String -> ContactBook.setMain(ctx(), v) }
+    AsyncFunction("saveContact") { json: String, main: String ->
+      need(Manifest.permission.WRITE_CONTACTS)
+      ContactBook.save(ctx(), json, main)
+    }
+    AsyncFunction("appendNote") { id: String, text: String, main: String ->
+      need(Manifest.permission.WRITE_CONTACTS)
+      ContactBook.appendNote(ctx(), id, text, main)
+    }
+    AsyncFunction("setGroup") { ids: List<String>, title: String, on: Boolean, main: String ->
+      need(Manifest.permission.WRITE_CONTACTS)
+      ContactBook.setGroup(ctx(), ids, title, on, main)
+    }
+    AsyncFunction("renameFolder") { from: String, to: String, main: String ->
+      need(Manifest.permission.WRITE_CONTACTS)
+      ContactBook.renameFolder(ctx(), from, to, main)
+    }
+    AsyncFunction("deleteFolder") { title: String, main: String ->
+      need(Manifest.permission.WRITE_CONTACTS)
+      ContactBook.deleteFolder(ctx(), title, main)
     }
 
     // Saves the chosen contacts as one .vcf file in the app's files, before deleting or renaming them.
@@ -188,42 +170,15 @@ class FinReaderModule : Module() {
       "file://" + f.absolutePath
     }
 
-    AsyncFunction("deleteContacts") { ids: List<String> ->
+    AsyncFunction("deleteContacts") { ids: List<String>, main: String ->
       need(Manifest.permission.WRITE_CONTACTS)
-      val ops = ArrayList<ContentProviderOperation>()
-      ids.forEach { id ->
-        ops.add(ContentProviderOperation.newDelete(ContactsContract.RawContacts.CONTENT_URI).withSelection("${ContactsContract.RawContacts.CONTACT_ID}=?", arrayOf(id)).build())
-      }
-      applyOps(ops)
+      ContactBook.delete(ctx(), ids, main)
     }
 
-    // New display names; the phone splits each into first and last name itself.
-    AsyncFunction("renameContacts") { ids: List<String>, names: List<String> ->
+    // New names, split into first and last name. Only the main account's copy is renamed.
+    AsyncFunction("renameContacts") { ids: List<String>, names: List<String>, given: List<String>, family: List<String>, main: String ->
       need(Manifest.permission.WRITE_CONTACTS)
-      val ops = ArrayList<ContentProviderOperation>()
-      ids.forEachIndexed { k, id ->
-        val name = names.getOrNull(k)?.trim().orEmpty()
-        if (name.isEmpty()) return@forEachIndexed
-        rawIds(id).forEach { raw ->
-          var hasRow = false
-          ctx().contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID),
-            "${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(raw.toString(), StructuredName.CONTENT_ITEM_TYPE), null
-          )?.use { hasRow = it.count > 0 }
-          if (hasRow) {
-            ops.add(ContentProviderOperation.newUpdate(ContactsContract.Data.CONTENT_URI)
-              .withSelection("${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(raw.toString(), StructuredName.CONTENT_ITEM_TYPE))
-              .withValue(StructuredName.DISPLAY_NAME, name)
-              .withValue(StructuredName.GIVEN_NAME, null).withValue(StructuredName.MIDDLE_NAME, null).withValue(StructuredName.FAMILY_NAME, null)
-              .withValue(StructuredName.PREFIX, null).withValue(StructuredName.SUFFIX, null)
-              .build())
-          } else {
-            ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-              .withValue(ContactsContract.Data.RAW_CONTACT_ID, raw).withValue(ContactsContract.Data.MIMETYPE, StructuredName.CONTENT_ITEM_TYPE)
-              .withValue(StructuredName.DISPLAY_NAME, name).build())
-          }
-        }
-      }
-      applyOps(ops)
+      ContactBook.rename(ctx(), ids, names, given, family, main)
     }
 
     // Joins several contacts into one, the same way the phone's own "Link" or "Merge" does.
