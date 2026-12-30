@@ -58,7 +58,8 @@ export function tables(d: Data): Table[] {
 
 // Everything except secrets and on-device-only bits, as text.
 export function backupJson(d: Data): string {
-  const { vault, recent, bio, ...rest } = d;
+  // Contact folders and notes are left out: contacts stay on the phone.
+  const { vault, recent, bio, folders, people, ...rest } = d;
   return JSON.stringify({ app: 'fintrack', v: 2, at: new Date().toISOString(), data: rest });
 }
 

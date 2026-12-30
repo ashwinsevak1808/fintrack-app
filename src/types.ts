@@ -46,6 +46,11 @@ export interface Tx {
   bill?: string;           // Bill id when it was paying a bill or subscription
 }
 
+// A folder in the contact book (Family, Company, Needs…). Lives in FinTrack only.
+export interface ContactFolder { id: string; name: string; icon: string }
+// What FinTrack keeps about a phone contact, by its lookup key.
+export interface PersonMeta { folders: string[]; note?: string }
+
 // A bill or subscription that repeats. Paying it records an entry and moves `next` on by one period.
 export type Every = 'week' | 'month' | 'quarter' | 'year';
 export interface Bill {

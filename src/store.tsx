@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Allocation, BankAccount, BankCard, Bill, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem, WatchItem } from './types';
+import { Allocation, BankAccount, BankCard, Bill, ContactFolder, PersonMeta, Investment, Loan, NotifSettings, PayId, Profile, Sweep, Tx, VaultItem, WatchItem } from './types';
 import { DEFAULT_NOTIF, DEFAULT_PROFILE } from './data/seed';
 import { monthKey, nextDue, todayISO, uid } from './lib/format';
 import { secureDel, secureSet, vaultKey } from './lib/secure';
@@ -29,6 +29,8 @@ export interface Data {
   dismissed: string[];
   seen?: string[];
   bills?: Bill[];
+  folders?: ContactFolder[];
+  people?: Record<string, PersonMeta>;            // contact lookup key -> folders and note
   watch?: WatchItem[];                                // stocks and funds you follow                                    // SMS / statement lines already imported, so they never come in twice
 }
 
@@ -86,6 +88,10 @@ interface Store extends Data {
   updateLoan: (id: string, patch: Partial<Loan>) => void;
   removeLoan: (id: string) => void;
   saveBill: (b: Bill) => void;
+  saveFolder: (f: ContactFolder) => void;
+  removeFolder: (id: string) => void;
+  setFolder: (keys: string[], folder: string, on: boolean) => void;
+  setPersonNote: (key: string, note: string) => void;
   removeBill: (id: string) => void;
   payBill: (b: Bill, tx: Tx) => void;
   saveCard: (c: BankCard) => void;
@@ -197,6 +203,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updateLoan: (id, patch) => update((d) => ({ ...d, loans: d.loans.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
     removeLoan: (id) => update((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== id) })),
     saveBill: (b) => update((d) => ({ ...d, bills: upsert(d.bills ?? [], b) })),
+    saveFolder: (f) => update((d) => ({ ...d, folders: upsert(d.folders ?? [], f) })),
+    removeFolder: (id) => update((d) => ({
+      ...d, folders: (d.folders ?? []).filter((f) => f.id !== id),
+      people: Object.fromEntries(Object.entries(d.people ?? {}).map(([k, m]) => [k, { ...m, folders: m.folders.filter((x) => x !== id) }])),
+    })),
+    setFolder: (keys, folder, on) => update((d) => {
+      const people = { ...(d.people ?? {}) };
+      for (const k of keys) {
+        const m = people[k] ?? { folders: [] };
+        const folders = on ? [...new Set([...m.folders, folder])] : m.folders.filter((x) => x !== folder);
+        people[k] = { ...m, folders };
+      }
+      return { ...d, people };
+    }),
+    setPersonNote: (key, note) => update((d) => ({ ...d, people: { ...(d.people ?? {}), [key]: { ...((d.people ?? {})[key] ?? { folders: [] }), note: note.trim() || undefined } } })),
     removeBill: (id) => update((d) => ({ ...d, bills: (d.bills ?? []).filter((b) => b.id !== id) })),
     payBill: (b, t) => update((d) => ({ ...d, tx: [t, ...d.tx], bills: upsert(d.bills ?? [], { ...b, next: nextDue(b.next, b.every) }) })),
     saveCard: (c) => update((d) => ({ ...d, cards: upsert(d.cards, c) })),

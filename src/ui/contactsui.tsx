@@ -1,0 +1,199 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
+import {
+  Briefcase, Car, Check, Dumbbell, GraduationCap, Heart, HeartPulse, House, Landmark, Phone, Plus, ShoppingBag, Sparkles, Star, Trash2, Users, UtensilsCrossed, Wrench, Plane,
+} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { ContactFolder } from '../types';
+import { C, F } from '../theme';
+import { uid } from '../lib/format';
+import { Contact, keysOf, titleCase } from '../lib/contacts';
+import { useStore } from '../store';
+import { Button, Choice, Divider, Field, IconCircle, Sheet, T, tap } from './kit';
+
+export const FOLDER_ICONS: [string, LucideIcon, string][] = [
+  ['family', Users, 'Family'], ['work', Briefcase, 'Work'], ['needs', Wrench, 'Needs'], ['friends', Heart, 'Friends'],
+  ['health', HeartPulse, 'Doctors'], ['bank', Landmark, 'Banks'], ['home', House, 'Home'], ['study', GraduationCap, 'Study'],
+  ['food', UtensilsCrossed, 'Food'], ['shop', ShoppingBag, 'Shops'], ['car', Car, 'Vehicle'], ['travel', Plane, 'Travel'],
+  ['gym', Dumbbell, 'Fitness'], ['star', Star, 'Important'], ['other', Sparkles, 'Other'],
+];
+export const folderIcon = (k: string): LucideIcon => FOLDER_ICONS.find(([x]) => x === k)?.[1] ?? Users;
+export const DEFAULT_FOLDERS: ContactFolder[] = [
+  { id: 'family', name: 'Family', icon: 'family' }, { id: 'company', name: 'Company', icon: 'work' }, { id: 'needs', name: 'Needs', icon: 'needs' },
+];
+
+// Folders a contact is in, also through the old keys of contacts that were merged into it.
+export function useFolders() {
+  const s = useStore();
+  const folders = s.folders ?? [];
+  const people = s.people ?? {};
+  const of = (c: Contact) => {
+    const ids = new Set<string>();
+    for (const k of keysOf(c)) people[k]?.folders.forEach((f) => ids.add(f));
+    if (people[c.lookup]) people[c.lookup].folders.forEach((f) => ids.add(f));
+    return folders.filter((f) => ids.has(f.id));
+  };
+  const noteOf = (c: Contact) => people[c.lookup]?.note ?? keysOf(c).map((k) => people[k]?.note).find(Boolean);
+  return { folders, of, noteOf };
+}
+
+// Initials on a soft navy circle, or the contact's photo.
+export function ContactAvatar({ c, size = 44, name }: { c?: Contact; size?: number; name?: string }) {
+  const n = (c?.name || name || '').trim();
+  const parts = n.replace(/[()[\]{}.,_+@#&*"'/\\|-]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const initials = n ? (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? n).slice(0, 2)).toUpperCase() : '#';
+  if (c?.photo) return <Image source={{ uri: c.photo }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.mist }} />;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E3E8F6', alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: F.bold, fontSize: size * 0.36, color: C.navy, letterSpacing: 0.3 }}>{initials}</Text>
+    </View>
+  );
+}
+
+export function CallBtn({ onPress, size = 38, label = 'Call' }: { onPress: () => void; size?: number; label?: string }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+      <Phone size={size * 0.44} color={C.navy} strokeWidth={2.4} />
+    </Pressable>
+  );
+}
+
+// Small stack of overlapping faces, for folder cards.
+export function FaceStack({ list, size = 26 }: { list: Contact[]; size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {list.slice(0, 4).map((c, i) => (
+        <View key={c.id} style={{ marginLeft: i ? -size * 0.32 : 0, borderRadius: size, borderWidth: 2, borderColor: C.surface }}>
+          <ContactAvatar c={c} size={size} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function FolderSheet({ folder, onClose }: { folder: ContactFolder | null; onClose: () => void }) {
+  const s = useStore();
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('friends');
+  const [ask, setAsk] = useState(false);
+  useEffect(() => { if (folder) { setName(folder.name); setIcon(folder.icon); setAsk(false); } }, [folder]);
+  const exists = !!folder && (s.folders ?? []).some((f) => f.id === folder.id);
+  return (
+    <Sheet visible={!!folder} onClose={onClose} title={exists ? 'Edit folder' : 'New folder'}
+      footer={ask ? (
+        <View style={{ gap: 10 }}>
+          <T v="label">Delete “{folder?.name}”? The contacts stay on your phone; only the folder goes.</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Keep" kind="tonal" size="md" style={{ flex: 1 }} onPress={() => setAsk(false)} />
+            <Button title="Delete folder" size="md" color={C.down} style={{ flex: 1 }} onPress={() => { s.removeFolder(folder!.id); onClose(); }} />
+          </View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {exists && <Button title="Delete" kind="danger" Icon={Trash2} style={{ flex: 1 }} onPress={() => setAsk(true)} />}
+          <Button title="Save" disabled={!name.trim()} style={{ flex: 2 }} onPress={() => { s.saveFolder({ id: folder!.id, name: name.trim(), icon }); onClose(); }} />
+        </View>
+      )}>
+      <View style={{ gap: 16 }}>
+        <Field label="Folder name" value={name} onChangeText={setName} placeholder="Friends, Doctors, Society…" maxLength={24} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
+          {FOLDER_ICONS.map(([k, Icon, label]) => {
+            const on = k === icon;
+            return (
+              <Pressable key={k} onPress={() => { tap(); setIcon(k); if (!name.trim() || FOLDER_ICONS.some(([, , l]) => l === name)) setName(label); }} accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ width: '20%', padding: 4 }}>
+                <View style={{ height: 58, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: on ? C.navy : C.mist }}>
+                  <Icon size={18} color={on ? '#fff' : C.navy} strokeWidth={2.2} />
+                  <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: 10, color: on ? '#fff' : C.ink2 }}>{label}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+export const newFolder = (): ContactFolder => ({ id: uid(), name: '', icon: 'friends' });
+
+// Add the chosen contacts to a folder, or take them out of one.
+export function FolderPickSheet({ list, onClose, onNew }: { list: Contact[] | null; onClose: () => void; onNew: () => void }) {
+  const s = useStore();
+  const { folders, of } = useFolders();
+  const n = list?.length ?? 0;
+  return (
+    <Sheet visible={!!list} onClose={onClose} title={n === 1 ? `Folders for ${list![0].name}` : `Folders for ${n} contacts`} sub="Tap to add or take out">
+      {folders.map((f, i) => {
+        const inIt = list ? list.filter((c) => of(c).some((x) => x.id === f.id)).length : 0;
+        const all = n > 0 && inIt === n;
+        return (
+          <View key={f.id}>
+            {i > 0 && <Divider inset={52} />}
+            <Pressable onPress={() => { tap(); s.setFolder(list!.map((c) => c.lookup).concat(all ? list!.flatMap(keysOf) : []), f.id, !all); }} accessibilityRole="checkbox" accessibilityState={{ checked: all }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
+              <IconCircle Icon={folderIcon(f.icon)} size={40} square bg={all ? C.navy : C.mist} color={all ? '#fff' : C.navy} />
+              <View style={{ flex: 1 }}>
+                <T v="title">{f.name}</T>
+                {n > 1 && inIt > 0 && !all ? <T v="caption">{inIt} of {n} already in it</T> : null}
+              </View>
+              <View style={{ width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: all ? C.navy : 'transparent', borderWidth: all ? 0 : 2, borderColor: '#B5BDD0' }}>
+                {all && <Check size={14} color="#fff" strokeWidth={3} />}
+              </View>
+            </Pressable>
+          </View>
+        );
+      })}
+      <Button title="New folder" kind="tonal" size="md" Icon={Plus} style={{ marginTop: 12 }} onPress={onNew} />
+    </Sheet>
+  );
+}
+
+type Mode = 'replace' | 'add' | 'remove' | 'tidy';
+// Change many names at once, with a preview of every change before it's saved to the phone.
+export function FixNamesSheet({ list, onClose, onApply }: { list: Contact[] | null; onClose: () => void; onApply: (changes: { c: Contact; name: string }[]) => void }) {
+  const [mode, setMode] = useState<Mode>('replace');
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [where, setWhere] = useState<'start' | 'end'>('end');
+  useEffect(() => { if (list) { setA(''); setB(''); } }, [list]);
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const changes = useMemo(() => (list ?? []).map((c) => {
+    let n = c.name;
+    if (mode === 'replace' && a) n = n.replace(new RegExp(esc(a), 'gi'), b);
+    if (mode === 'remove' && a) n = n.replace(new RegExp(esc(a), 'gi'), '');
+    if (mode === 'add' && a) n = where === 'start' ? `${a.trim()} ${n}` : `${n} ${a.trim()}`;
+    if (mode === 'tidy') n = titleCase(n.replace(/[_.]+/g, ' '));
+    n = n.replace(/\s{2,}/g, ' ').trim();
+    return { c, name: n };
+  }).filter((x) => x.name && x.name !== x.c.name), [list, mode, a, b, where]);
+  return (
+    <Sheet visible={!!list} onClose={onClose} title={`Fix names of ${list?.length ?? 0}`} sub="Saved to your phone's contacts. A backup file is made first."
+      footer={<Button title={changes.length ? `Rename ${changes.length} ${changes.length === 1 ? 'contact' : 'contacts'}` : 'Nothing to change yet'} disabled={!changes.length} onPress={() => onApply(changes)} />}>
+      <View style={{ gap: 14 }}>
+        <Choice items={[['replace', 'Replace'], ['add', 'Add'], ['remove', 'Remove'], ['tidy', 'Tidy']]} value={mode} onChange={setMode} />
+        {mode === 'replace' && <>
+          <Field label="Find" value={a} onChangeText={setA} placeholder="e.g. Grief" caps="none" />
+          <Field label="Replace with" value={b} onChangeText={setB} placeholder="Leave empty to delete it" caps="none" />
+        </>}
+        {mode === 'remove' && <Field label="Text to remove from every name" value={a} onChangeText={setA} placeholder="e.g. (Office)" caps="none" />}
+        {mode === 'add' && <>
+          <Field label="Text to add" value={a} onChangeText={setA} placeholder="e.g. Infosys" />
+          <Choice items={[['start', 'Before the name'], ['end', 'After the name']]} value={where} onChange={setWhere} />
+        </>}
+        {mode === 'tidy' && <T v="label">Capitalises every word and removes extra spaces, dots and underscores: “ravi_kumar” becomes “Ravi Kumar”.</T>}
+        {changes.length > 0 && (
+          <View style={{ borderRadius: 12, backgroundColor: C.mist, padding: 12, gap: 8 }}>
+            {changes.slice(0, 8).map(({ c, name }) => (
+              <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.semi, fontSize: 12.5, color: C.ink3, textDecorationLine: 'line-through' }}>{c.name}</Text>
+                <Text style={{ fontFamily: F.bold, color: C.ink3 }}>→</Text>
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.bold, fontSize: 13, color: C.ink }}>{name}</Text>
+              </View>
+            ))}
+            {changes.length > 8 && <T v="caption">and {changes.length - 8} more</T>}
+          </View>
+        )}
+      </View>
+    </Sheet>
+  );
+}

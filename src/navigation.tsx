@@ -24,6 +24,9 @@ import { MarketsScreen, QuoteScreen } from './screens/MarketsScreen';
 import { CardActivityScreen } from './screens/CardActivityScreen';
 import { BillsScreen } from './screens/BillsScreen';
 import { BackupScreen, SheetAutoSync } from './screens/BackupScreen';
+import { ContactsScreen } from './screens/ContactsScreen';
+import { ContactScreen } from './screens/ContactScreen';
+import { ContactFolderScreen, DuplicatesScreen } from './screens/ContactFolderScreen';
 import { ReportScreen } from './screens/ReportScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { AllocationScreen } from './screens/AllocationScreen';
@@ -160,6 +163,10 @@ export function AppNavigator() {
         <Stack.Screen name="Entries" component={ActivityScreen} />
         <Stack.Screen name="Bills" component={BillsScreen} />
         <Stack.Screen name="Backup" component={BackupScreen} />
+        <Stack.Screen name="Contacts" component={ContactsScreen} />
+        <Stack.Screen name="Contact" component={ContactScreen} />
+        <Stack.Screen name="ContactFolder" component={ContactFolderScreen} />
+        <Stack.Screen name="Duplicates" component={DuplicatesScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Allocation" component={AllocationScreen} />
         <Stack.Screen name="EditAlloc" component={EditAllocScreen} options={sheet} />

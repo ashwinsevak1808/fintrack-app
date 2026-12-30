@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import {
-  ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarPlus, Check, CreditCard, Eye, EyeOff, HandCoins, Landmark, MessageSquareText, Minus, PieChart, Receipt, Search, TrendingUp,
+  ArrowDownLeft, ArrowLeftRight, Contact, ArrowRight, ArrowUpRight, CalendarPlus, Check, CreditCard, Eye, EyeOff, HandCoins, Landmark, MessageSquareText, Minus, PieChart, Receipt, Search, TrendingUp,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F, NAVY, card } from '../theme';
@@ -179,7 +179,7 @@ export function HomeScreen({ navigation }: any) {
           <Card style={{ marginTop: 12, flexDirection: 'row', paddingVertical: 14 }} pad={8}>
             {quick(Minus, 'Expense', () => navigation.navigate('Add', { type: 'out' }))}
             {quick(ArrowDownLeft, 'Income', () => navigation.navigate('Add', { type: 'in' }))}
-            {quick(ArrowLeftRight, 'Transfer', () => navigation.navigate('Add', { type: 'transfer' }))}
+            {quick(Contact, 'Contacts', () => navigation.navigate('Contacts'))}
             {quick(Receipt, 'Bills', () => navigation.navigate('Bills'))}
             {quick(HandCoins, 'Lent', () => navigation.navigate('Lending'))}
           </Card>

@@ -3,7 +3,7 @@ import { Animated, Easing, Keyboard, Pressable, ScrollView, Text, TextInput, Tex
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, CalendarPlus, ChevronRight, Clock, CreditCard, HandCoins, KeyRound, Landmark, PieChart, QrCode,
-  FileSpreadsheet, Receipt, Search, TrendingUp, User, X,
+  Contact, FileSpreadsheet, PhoneCall, Receipt, Search, TrendingUp, User, X,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { C, F } from '../theme';
@@ -22,6 +22,8 @@ const SHORTCUTS: { label: string; keys: string; Icon: LucideIcon; go: [string, o
   { label: 'Plan the month', keys: 'plan month split allocation budget', Icon: PieChart, go: ['PlanMonth'] },
   { label: 'Investments', keys: 'investments sip mutual fund stocks portfolio', Icon: TrendingUp, go: ['Investments'] },
   { label: 'Money lent & borrowed', keys: 'lending lent borrowed owe loan gave took', Icon: HandCoins, go: ['Lending'] },
+  { label: 'Contacts', keys: 'contacts people phone call calls recent missed folders family company needs duplicates merge', Icon: Contact, go: ['Contacts'] },
+  { label: 'Recent calls', keys: 'recent calls missed incoming outgoing call log who called', Icon: PhoneCall, go: ['Contacts', { tab: 'recents' }] },
   { label: 'Backup & sync', keys: 'backup sync google sheet excel xlsx export restore drive', Icon: FileSpreadsheet, go: ['Backup'] },
   { label: 'Bills & subscriptions', keys: 'bills subscriptions netflix rent electricity due pay recurring autopay', Icon: Receipt, go: ['Bills'] },
   { label: 'Reminders', keys: 'notifications reminders alerts', Icon: Bell, go: ['Notifications'] },

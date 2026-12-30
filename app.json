@@ -19,7 +19,10 @@
         "USE_FINGERPRINT",
         "POST_NOTIFICATIONS",
         "SCHEDULE_EXACT_ALARM",
-        "CAMERA"
+        "CAMERA",
+        "READ_CONTACTS",
+        "WRITE_CONTACTS",
+        "CALL_PHONE"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
