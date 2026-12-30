@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Linking, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Sharing from 'expo-sharing';
@@ -14,7 +14,7 @@ import {
 import { useStore } from '../store';
 import { BackButton, Button, Card, Chip, Dialog, IconBtn, IconCircle, T, UnderlineTabs, inputStyle, tap, thud } from '../ui/kit';
 import { ConfirmSheet } from '../ui/ds';
-import { CallBtn, ContactAvatar, DEFAULT_FOLDERS, FaceStack, FixNamesSheet, FolderPickSheet, FolderSheet, folderIcon, newFolder, useFolders } from '../ui/contactsui';
+import { CallBtn, ContactAvatar, DEFAULT_FOLDERS, FixNamesSheet, FolderPickSheet, FolderSheet, FolderTile, MiniFolder, NewFolderTile, folderIcon, newFolder, useFolders } from '../ui/contactsui';
 
 type Tab = 'people' | 'recents' | 'folders';
 const isoOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -24,6 +24,7 @@ export const CALL_WORD: Record<Call['type'], string> = { in: 'Incoming', out: 'O
 
 export function ContactsScreen({ navigation, route }: any) {
   const s = useStore();
+  const { width } = useWindowDimensions();
   const { ready, contacts, calls, byNumber, reload } = useContacts();
   const { folders, of } = useFolders();
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -164,10 +165,11 @@ export function ContactsScreen({ navigation, route }: any) {
           ))}
         </ScrollView>
       )}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label={`All ${contacts.length}`} on={folder === 'all'} onPress={() => setFolder('all')} />
-        {folders.map((f) => <Chip key={f.id} label={`${f.name} ${contacts.filter((c) => of(c).some((x) => x.id === f.id)).length}`} Icon={folderIcon(f.icon)} on={folder === f.id} onPress={() => setFolder(folder === f.id ? 'all' : f.id)} />)}
-        <Chip label="No folder" on={folder === 'none'} onPress={() => setFolder(folder === 'none' ? 'all' : 'none')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
+        <MiniFolder id="all" label="Everyone" count={contacts.length} Icon={Users} on={folder === 'all'} onPress={() => setFolder('all')} />
+        {folders.map((f, i) => <MiniFolder key={f.id} id={f.id} shade={i} label={f.name} count={contacts.filter((c) => of(c).some((x) => x.id === f.id)).length} Icon={folderIcon(f.icon)} on={folder === f.id} onPress={() => setFolder(folder === f.id ? 'all' : f.id)} />)}
+        <MiniFolder id="none" label="No folder" count={contacts.filter((c) => of(c).length === 0).length} Icon={UserRound} on={folder === 'none'} onPress={() => setFolder(folder === 'none' ? 'all' : 'none')} />
+        <MiniFolder id="add" label="New folder" Icon={Plus} on={false} onPress={() => setEditFolder(newFolder())} />
       </ScrollView>
       {!q && folder === 'all' && dupes.length > 0 && (
         <Pressable onPress={() => { tap(); navigation.navigate('Duplicates'); }} accessibilityRole="button"
@@ -254,36 +256,16 @@ export function ContactsScreen({ navigation, route }: any) {
       )} />
   );
 
+  const tileW = Math.floor((Math.min(width, 520) - 40 - 14) / 2);
   const folderView = (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 40 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
-        {folders.map((f) => {
-          const members = contacts.filter((c) => of(c).some((x) => x.id === f.id));
-          const Icon = folderIcon(f.icon);
-          return (
-            <View key={f.id} style={{ width: '50%', padding: 6 }}>
-              <Pressable onPress={() => { tap(); navigation.navigate('ContactFolder', { id: f.id }); }} accessibilityRole="button" accessibilityLabel={f.name}
-                style={({ pressed }) => ({ height: 150, borderRadius: 16, padding: 14, backgroundColor: C.surface, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                <IconCircle Icon={Icon} size={40} square bg={C.navy} color="#fff" />
-                <View>
-                  <Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 16, color: C.ink }}>{f.name}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, minHeight: 26 }}>
-                    <T v="caption">{members.length} {members.length === 1 ? 'person' : 'people'}</T>
-                    <FaceStack list={members} />
-                  </View>
-                </View>
-              </Pressable>
-            </View>
-          );
-        })}
-        <View style={{ width: '50%', padding: 6 }}>
-          <Pressable onPress={() => { tap(); setEditFolder(newFolder()); }} accessibilityRole="button" accessibilityLabel="New folder"
-            style={({ pressed }) => ({ height: 150, borderRadius: 16, padding: 14, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center', gap: 8, opacity: pressed ? 0.8 : 1 })}>
-            <FolderPlus size={26} color={C.navy} strokeWidth={2.2} />
-            <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.navy }}>New folder</Text>
-          </Pressable>
-        </View>
+    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, paddingBottom: 40 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 18 }}>
+        {folders.map((f, i) => (
+          <FolderTile key={f.id} f={f} index={i} width={tileW} people={contacts.filter((c) => of(c).some((x) => x.id === f.id))} onPress={() => navigation.navigate('ContactFolder', { id: f.id })} />
+        ))}
+        <NewFolderTile width={tileW} onPress={() => setEditFolder(newFolder())} />
       </View>
+      <T v="caption" style={{ marginTop: 18, textAlign: 'center' }}>Folders live in FinTrack. A person can be in more than one.</T>
     </ScrollView>
   );
 

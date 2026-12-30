@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Combine, FolderMinus, Pencil, Search, UserPlus, X } from 'lucide-react-native';
 import { C, F } from '../theme';
@@ -7,10 +7,11 @@ import { Contact, callNumber, digits, duplicates, merge, useContacts } from '../
 import { useStore } from '../store';
 import { BackButton, Button, Card, IconBtn, IconCircle, Sheet, T, inputStyle, tap, thud } from '../ui/kit';
 import { ConfirmSheet } from '../ui/ds';
-import { CallBtn, ContactAvatar, FolderSheet, folderIcon, useFolders } from '../ui/contactsui';
+import { CallBtn, ContactAvatar, FolderArt, FolderSheet, folderIcon, useFolders } from '../ui/contactsui';
 
 export function ContactFolderScreen({ navigation, route }: any) {
   const s = useStore();
+  const { width } = useWindowDimensions();
   const { contacts } = useContacts();
   const { folders, of } = useFolders();
   const f = folders.find((x) => x.id === route.params?.id);
@@ -40,12 +41,17 @@ export function ContactFolderScreen({ navigation, route }: any) {
       </View>
       <FlatList data={members} keyExtractor={(c) => c.id} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
         ListHeaderComponent={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: C.navy, marginTop: 6, marginBottom: 14 }}>
-            <IconCircle Icon={Icon} size={48} square bg="rgba(255,255,255,0.16)" color="#fff" />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: F.bold, fontSize: 20, color: '#fff' }}>{f.name}</Text>
-              <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>Long-press people to take them out</Text>
-            </View>
+          <View style={{ marginTop: 6, marginBottom: 16 }}>
+            <FolderArt w={Math.min(width, 520) - 40} h={184} shade={Math.max(0, folders.indexOf(f))} people={members} id={'big' + f.id} pocket={0.46} face={34}>
+              <View style={{ flex: 1, padding: 16, flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}><Icon size={22} color="#fff" strokeWidth={2.2} /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 22, color: '#fff', letterSpacing: -0.4 }}>{f.name}</Text>
+                  <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>{members.length ? (members.length === 1 ? '1 person' : `${members.length} people`) : 'Empty for now'}</Text>
+                </View>
+              </View>
+            </FolderArt>
+            {members.length > 0 && <T v="caption" style={{ marginTop: 10, marginLeft: 4 }}>Long-press people to take them out of {f.name}</T>}
           </View>
         }
         ListEmptyComponent={<Card style={{ alignItems: 'center', gap: 8 }}><T v="title">No one here yet</T><T v="caption">Add people from your contacts.</T></Card>}

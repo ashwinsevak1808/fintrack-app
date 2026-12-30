@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import {
   Briefcase, Car, Check, Dumbbell, GraduationCap, Heart, HeartPulse, House, Landmark, Phone, Plus, ShoppingBag, Sparkles, Star, Trash2, Users, UtensilsCrossed, Wrench, Plane,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { ContactFolder } from '../types';
-import { C, F } from '../theme';
+import { C, F, NAVY } from '../theme';
 import { uid } from '../lib/format';
 import { Contact, keysOf, titleCase } from '../lib/contacts';
 import { useStore } from '../store';
@@ -69,6 +70,105 @@ export function FaceStack({ list, size = 26 }: { list: Contact[]; size?: number 
         </View>
       ))}
     </View>
+  );
+}
+
+// A drawn folder: a back flap with a tab, paper sheets peeking out (with faces on them) and a front pocket.
+const SHADES = [
+  { back: '#16214F', front: [NAVY[600], NAVY[800]] },
+  { back: '#1B2A63', front: [NAVY[500], NAVY[700]] },
+  { back: '#10183B', front: ['#2E3F86', NAVY[900]] },
+];
+export const folderShade = (i: number) => SHADES[((i % SHADES.length) + SHADES.length) % SHADES.length];
+const LIGHT = { back: NAVY[200], front: [NAVY[100], '#DCE2F2'] };
+
+export function FolderArt({ w, h, shade = 0, light, people = [], children, id, pocket = 0.42, face = 24 }: {
+  w: number; h: number; shade?: number; light?: boolean; people?: Contact[]; children?: React.ReactNode; id: string; pocket?: number; face?: number;
+}) {
+  const sh = light ? LIGHT : folderShade(shade);
+  const r = Math.min(14, h * 0.12), th = Math.max(8, h * 0.1), tw = w * 0.4;
+  const fy = h * pocket;
+  const back = `M0 ${r} Q0 0 ${r} 0 L${tw - 10} 0 C${tw - 2} 0 ${tw} ${th} ${tw + 10} ${th} L${w - r} ${th} Q${w} ${th} ${w} ${th + r} L${w} ${h - r} Q${w} ${h} ${w - r} ${h} L${r} ${h} Q0 ${h} 0 ${h - r} Z`;
+  const fr = r * 0.8;
+  const front = `M0 ${fy + fr} Q0 ${fy} ${fr} ${fy} L${w - fr} ${fy} Q${w} ${fy} ${w} ${fy + fr} L${w} ${h - r} Q${w} ${h} ${w - r} ${h} L${r} ${h} Q0 ${h} 0 ${h - r} Z`;
+  const gid = 'fg' + id.replace(/[^a-z0-9]/gi, '');
+  const paperTop = th + Math.max(6, (fy - th) * 0.22);
+  return (
+    <View style={{ width: w, height: h }}>
+      <Svg width={w} height={h} style={{ position: 'absolute' }}><Path d={back} fill={sh.back} /></Svg>
+      {/* paper sheets */}
+      <View style={{ position: 'absolute', left: w * 0.1, right: w * 0.06, top: paperTop + 3, height: h - paperTop, borderRadius: 7, backgroundColor: light ? '#F5F7FC' : '#C9D1E8', transform: [{ rotate: '3deg' }] }} />
+      <View style={{ position: 'absolute', left: w * 0.07, right: w * 0.09, top: paperTop, height: h - paperTop, borderRadius: 7, backgroundColor: '#FFFFFF', transform: [{ rotate: '-2deg' }], paddingHorizontal: 8, paddingTop: 6 }}>
+        {people.length > 0 && fy - paperTop > 26 && <FaceStack list={people} size={Math.min(face, fy - paperTop - 10)} />}
+        {people.length === 0 && fy - paperTop > 22 && <View style={{ gap: 4, paddingTop: 2 }}><View style={{ width: '55%', height: 4, borderRadius: 2, backgroundColor: NAVY[100] }} /><View style={{ width: '35%', height: 4, borderRadius: 2, backgroundColor: NAVY[100] }} /></View>}
+      </View>
+      <Svg width={w} height={h} style={{ position: 'absolute' }}>
+        <Defs>
+          <LinearGradient id={gid} x1="0" y1="0" x2="0.35" y2="1">
+            <Stop offset="0" stopColor={sh.front[0]} />
+            <Stop offset="1" stopColor={sh.front[1]} />
+          </LinearGradient>
+        </Defs>
+        <Path d={front} fill={`url(#${gid})`} />
+        <Path d={`M${fr} ${fy + 0.75} L${w - fr} ${fy + 0.75}`} stroke={light ? '#FFFFFF' : 'rgba(255,255,255,0.22)'} strokeWidth={1.5} />
+      </Svg>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: fy, bottom: 0 }}>{children}</View>
+    </View>
+  );
+}
+
+// Folder tile for the Folders grid.
+export function FolderTile({ f, index, people, width, onPress }: { f: ContactFolder; index: number; people: Contact[]; width: number; onPress: () => void }) {
+  const Icon = folderIcon(f.icon);
+  const h = Math.round(width * 1.04);
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={f.name} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+      <FolderArt w={width} h={h} shade={index} people={people} id={f.id} pocket={0.43} face={28}>
+        <View style={{ flex: 1, padding: 12, justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon size={16} color="#fff" strokeWidth={2.3} />
+            </View>
+            <Text style={{ fontFamily: F.bold, fontSize: 22, color: '#fff', letterSpacing: -0.5 }}>{people.length}</Text>
+          </View>
+          <View>
+            <Text numberOfLines={1} style={{ fontFamily: F.bold, fontSize: 15.5, color: '#fff', letterSpacing: -0.2 }}>{f.name}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: 11.5, color: 'rgba(255,255,255,0.68)', marginTop: 1 }}>
+              {people.length ? people.slice(0, 2).map((c) => c.name.split(' ')[0]).join(', ') + (people.length > 2 ? ` +${people.length - 2}` : '') : 'Empty'}
+            </Text>
+          </View>
+        </View>
+      </FolderArt>
+    </Pressable>
+  );
+}
+
+export function NewFolderTile({ width, onPress }: { width: number; onPress: () => void }) {
+  const h = Math.round(width * 1.04);
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel="New folder" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+      <FolderArt w={width} h={h} light id="newfolder" pocket={0.43}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}><Plus size={18} color="#fff" strokeWidth={2.8} /></View>
+          <Text style={{ fontFamily: F.bold, fontSize: 13.5, color: C.navy }}>New folder</Text>
+        </View>
+      </FolderArt>
+    </Pressable>
+  );
+}
+
+// Small folder used as a filter on the People list.
+export function MiniFolder({ label, count, on, Icon, onPress, id, shade = 0 }: { label: string; count?: number; on: boolean; Icon: LucideIcon; onPress: () => void; id: string; shade?: number }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={count === undefined ? label : `${label} ${count}`} accessibilityState={{ selected: on }} style={({ pressed }) => ({ alignItems: 'center', gap: 5, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <FolderArt w={74} h={56} light={!on} shade={shade} id={'m' + id} pocket={0.36}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 }}>
+          <Icon size={14} color={on ? '#fff' : C.navy} strokeWidth={2.4} />
+          {count !== undefined && <Text style={{ fontFamily: F.bold, fontSize: 14, color: on ? '#fff' : C.navy }}>{count}</Text>}
+        </View>
+      </FolderArt>
+      <Text numberOfLines={1} style={{ maxWidth: 78, fontFamily: on ? F.bold : F.semi, fontSize: 11.5, color: on ? C.ink : C.ink2 }}>{label}</Text>
+    </Pressable>
   );
 }
 
