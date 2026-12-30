@@ -219,6 +219,7 @@ class CallActivity : Activity() {
     root.addView(mesh, FrameLayout.LayoutParams(-1, -1))
     mono = TextView(this).apply {
       typeface = Ui.black(this@CallActivity); gravity = Gravity.CENTER_HORIZONTAL; includeFontPadding = false; maxLines = 1
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 210f)
       letterSpacing = -0.05f
       addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
         val t = v as TextView
@@ -247,7 +248,7 @@ class CallActivity : Activity() {
     status = bold(12.5f).apply { setPadding(dp(8), 0, 0, 0) }
     st.addView(status)
     top.addView(st, LinearLayout.LayoutParams(-2, dp(32)))
-    top.addView(View(this), weight())
+    top.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
     sim = semi(12f, Ui.white(0.85f)).apply { gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); background = Ui.glass(this@CallActivity, dp(16f).toFloat()) }
     top.addView(sim, LinearLayout.LayoutParams(-2, dp(32)))
     val min = FrameLayout(this).apply { background = Ui.glassOval(this@CallActivity); addView(img("down", 20)); contentDescription = "Minimise"; setOnClickListener { moveTaskToBack(true) } }
@@ -329,10 +330,10 @@ class CallActivity : Activity() {
     incoming.addView(waiting, lp(-2, dp(38), gravity = Gravity.CENTER_HORIZONTAL))
     val r = row(Gravity.BOTTOM).apply { setPadding(dp(6), 0, dp(6), 0) }
     r.addView(labelled(solid("handset", Ui.RED, 76, 135f, "Decline") { CallManager.ringing()?.reject(false, null) }, 76, "Decline"))
-    r.addView(View(this), weight())
+    r.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
     val msg = FrameLayout(this).apply { background = Ui.glassOval(this@CallActivity); addView(img("bubble", 22)); contentDescription = "Reply with a message"; tapping(this) { panel = "reply"; render() } }
     r.addView(labelled(msg, 56, "Message"))
-    r.addView(View(this), weight())
+    r.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
     val answerBox = FrameLayout(this)
     ring1 = View(this).apply { background = Ui.oval(Color.argb(70, 48, 209, 88)) }
     ring2 = View(this).apply { background = Ui.oval(Color.argb(40, 48, 209, 88)) }
@@ -415,7 +416,7 @@ class CallActivity : Activity() {
       keypad.addView(line, lp(-1))
     }
     val end = row()
-    end.addView(View(this), weight())
+    end.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
     end.addView(solid("handset", Ui.RED, 62, 135f, "End call") { shown?.disconnect() }, LinearLayout.LayoutParams(dp(62), dp(62)))
     end.addView(bold(14f).apply { text = "Hide"; gravity = Gravity.CENTER; setOnClickListener { panel = ""; render() } }, LinearLayout.LayoutParams(0, dp(48), 1f))
     keypad.addView(end, lp(-1, top = dp(8)))
@@ -717,7 +718,7 @@ class CallActivity : Activity() {
     p.addView(FrameLayout(this).apply { background = Ui.oval(if (talked) Ui.GREEN else Ui.white(0.25f)); addView(img(if (talked) "check" else if (e.incoming) "missed" else "close", 12)) }, LinearLayout.LayoutParams(dp(18), dp(18)))
     p.addView(bold(12.5f).apply { text = if (talked) "Call ended" else if (e.missed && e.incoming) "Missed call" else if (e.incoming) "Declined" else "Not answered"; setPadding(dp(7), 0, 0, 0) })
     top.addView(p, LinearLayout.LayoutParams(-2, dp(32)))
-    top.addView(View(this), weight())
+    top.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
     top.addView(semi(12f, Ui.white(0.85f)).apply { text = listOfNotNull(if (e.incoming) "Incoming" else "Outgoing", e.sim?.substringBefore(" ·")).joinToString(" · "); gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); background = Ui.glass(this@CallActivity, dp(16f).toFloat()) }, LinearLayout.LayoutParams(-2, dp(32)))
     ended.addView(top, lp(-1))
 
