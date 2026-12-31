@@ -32,8 +32,10 @@ class FinInCallService : InCallService() {
     CallManager.ended = null
     CallManager.changed()
     CallNotifier.update(this)
-    // A call you start shows its screen straight away; a ringing one comes through the full-screen notification.
-    if (CallManager.stateOf(call) != Call.STATE_RINGING) CallActivity.open(this)
+    // Every call opens the full call screen, a ringing one too: Android lets the Phone app's call service start it
+    // from the background, also when FinTrack is closed or the phone is locked. The full-screen notification stays
+    // as a second way in, and the banner's Answer/Decline still work if the screen could not be shown.
+    CallActivity.open(this)
   }
 
   override fun onCallRemoved(call: Call) {

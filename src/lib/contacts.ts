@@ -15,6 +15,7 @@ export interface Contact {
   groups: string[];        // label (group) ids
   accounts: string[];      // accounts that hold a copy
   mine: boolean;           // has a copy in your account, so FinTrack can change it
+  updated?: number;        // when it was last saved (ms), for "Recently saved"
 }
 export interface Group { id: string; title: string; account: string; type: string }
 export interface Account { name: string; type: string; count: number }
@@ -40,11 +41,13 @@ const Native = requireOptionalNativeModule<{
   deleteContacts(ids: string[], main: string): Promise<Done>;
   renameContacts(ids: string[], names: string[], given: string[], family: string[], main: string): Promise<Done>;
   joinContacts(ids: string[]): Promise<number>;
-  phoneApp?(): { supported: boolean; isDefault: boolean; canBlock: boolean };
+  phoneApp?(): { supported: boolean; isDefault: boolean; canBlock: boolean; fullScreen?: boolean; notifications?: boolean };
+  openFullScreenSettings?(): boolean;
   askPhoneApp?(): boolean;
   openDefaultApps?(): void;
   sims?(): Sim[];
   placeCall?(number: string, sim: string | null): boolean;
+  videoCall?(number: string): boolean;
   blockNumber?(number: string): boolean;
   unblockNumber?(number: string): boolean;
   blockedNumbers?(): Promise<string[]>;
@@ -402,7 +405,7 @@ function sample(): { contacts: Contact[]; groups: Group[]; accounts: Account[] }
     ['zoya khan', '+91 98200 15151', { groups: [g('Friends')] }],
   ];
   const contacts = rows.map(([name, number, x], i) => ({
-    id: 's' + i, lookup: 'L' + i, name, starred: false, phones: [{ number, label: 'Mobile', type: 2 }], emails: [], groups: [], accounts: [SAMPLE_ME], mine: true,
+    id: 's' + i, lookup: 'L' + i, name, starred: false, updated: Date.now() - i * 26 * 3600000, phones: [{ number, label: 'Mobile', type: 2 }], emails: [], groups: [], accounts: [SAMPLE_ME], mine: true,
     ...splitName(name), ...x,
   } as Contact)).sort((a, b) => a.name.localeCompare(b.name));
   return { contacts, groups, accounts: [{ name: SAMPLE_ME, type: GOOGLE, count: 15 }, { name: SAMPLE_SHARED, type: GOOGLE, count: 2 }] };
@@ -414,6 +417,13 @@ function sampleCalls(): Call[] {
     c(1, '+91 98200 11111', 'Aai', 'in', 0.4 * h, 312), c(2, '+91 90040 55555', 'Sunil Yadav', 'missed', 2 * h, 0), c(3, '+91 98111 44444', 'Priya Sharma', 'out', 5 * h, 95),
     c(4, '+91 70000 00000', '', 'missed', 9 * h, 0), c(5, '+91 99300 33333', 'Archil Chaturvedi', 'in', 26 * h, 1260), c(6, '+91 98200 22222', 'Baba', 'out', 30 * h, 48),
     c(7, '+91 98765 66666', 'Rohan Mehta', 'rejected', 50 * h, 0), c(8, '+91 98200 11111', 'Aai', 'out', 75 * h, 610),
+    // A month of everyday calls so Recents and Insights have something to show.
+    ...Array.from({ length: 70 }, (_, i) => {
+      const who: [string, string][] = [['+91 98200 11111', 'Aai'], ['+91 98765 66666', 'Rohan Mehta'], ['+91 99300 33333', 'Archil Chaturvedi'], ['+91 98111 44444', 'Priya Sharma'], ['+91 98200 14141', 'Deepak Verma'], ['+91 98330 88888', 'Kavita Joshi'], ['+91 98200 17171', 'Vikram Singh']];
+      const [n, nm] = who[(i * 7 + (i % 3)) % who.length];
+      const t: CallType = i % 9 === 4 ? 'missed' : i % 2 ? 'in' : 'out';
+      return c(100 + i, n, nm, t, (80 + i * 10.5 + (i % 5) * 3) * h, t === 'missed' ? 0 : 60 + ((i * 97) % 900));
+    }),
   ];
 }
 
@@ -431,11 +441,19 @@ export async function askPhoneApp() {
   return Native!.askPhoneApp!();
 }
 export const openDefaultApps = () => { if (android) Native!.openDefaultApps?.(); };
+// Android 14+: the switch that lets calls open full screen over the lock screen.
+export const openFullScreenSettings = () => { if (android) Native!.openFullScreenSettings?.(); };
 export const sims = (): Sim[] => { try { return android ? Native!.sims?.() ?? [] : []; } catch { return []; } };
 export function placeCall(number: string, sim?: string) {
   const n = number.replace(/[^\d+*#]/g, '');
   if (!n) return;
   if (android && Native!.placeCall && Native!.placeCall(n, sim ?? null)) return;
+  callNumber(n);
+}
+// A video call through the phone (works where the network and phone allow it; otherwise a normal call).
+export function videoCall(number: string) {
+  const n = number.replace(/[^\d+]/g, '');
+  if (android && Native!.videoCall?.(n)) return;
   callNumber(n);
 }
 export const blockNumber = (n: string) => (android ? !!Native!.blockNumber?.(n) : false);

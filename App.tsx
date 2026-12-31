@@ -3,7 +3,7 @@ import { AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_800ExtraBold, Geist_900Black } from '@expo-google-fonts/geist';
 import { StoreProvider, useStore } from './src/store';
 import { LockCtx } from './src/lock';
 import { LockScreen } from './src/screens/LockScreen';
@@ -39,7 +39,7 @@ function Gate() {
 }
 
 export default function App() {
-  const [fontsLoaded, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_800ExtraBold, Geist_900Black });
   const [splash, setSplash] = useState(true);
   const fontsReady = fontsLoaded || !!fontError;
   return (

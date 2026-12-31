@@ -25,7 +25,7 @@ const SHORTCUTS: { label: string; keys: string; Icon: LucideIcon; go: [string, o
   { label: 'Contacts', keys: 'contacts people phone call calls recent missed folders family company needs duplicates merge', Icon: Contact, go: ['Contacts'] },
   { label: 'Call screen', keys: 'call screen caller incoming outgoing phone app default dialer answer truecaller block', Icon: PhoneCall, go: ['Calls'] },
   { label: 'Dial pad', keys: 'dial pad keypad dialer call number', Icon: PhoneCall, go: ['Dialer'] },
-  { label: 'Recent calls', keys: 'recent calls missed incoming outgoing call log who called', Icon: PhoneCall, go: ['Contacts', { tab: 'recents' }] },
+  { label: 'Recent calls', keys: 'recent calls missed incoming outgoing call log who called', Icon: PhoneCall, go: ['Contacts', { screen: 'Recents' }] },
   { label: 'Backup & sync', keys: 'backup sync google sheet excel xlsx export restore drive', Icon: FileSpreadsheet, go: ['Backup'] },
   { label: 'Bills & subscriptions', keys: 'bills subscriptions netflix rent electricity due pay recurring autopay', Icon: Receipt, go: ['Bills'] },
   { label: 'Reminders', keys: 'notifications reminders alerts', Icon: Bell, go: ['Notifications'] },

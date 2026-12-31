@@ -126,7 +126,7 @@ object ContactBook {
     fill(ctx, cr, WANTED_SEL, WANTED, rawById, main) { id -> infos.getOrPut(id) { Info() } }
     val out = ArrayList<Map<String, Any>>()
     cr.query(ContactsContract.Contacts.CONTENT_URI,
-      arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.PHOTO_THUMBNAIL_URI),
+      arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.PHOTO_THUMBNAIL_URI, ContactsContract.Contacts.CONTACT_LAST_UPDATED_TIMESTAMP),
       null, null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " COLLATE LOCALIZED ASC")?.use { c ->
       while (c.moveToNext()) {
         val id = c.getLong(0)
@@ -137,6 +137,7 @@ object ContactBook {
         // A contact in two accounts can show the other account's name; the main account's name is shown instead.
         m["id"] = id.toString(); m["lookup"] = c.getString(1) ?: id.toString(); m["name"] = (if (i.displayMine) i.display else null) ?: c.getString(2) ?: ""; m["starred"] = c.getInt(3) == 1
         c.getString(4)?.let { m["photo"] = it }
+        m["updated"] = c.getLong(5).toDouble() // when it was last saved, for "Recently saved"
         m["phones"] = i.phones; m["emails"] = i.emails
         m["groups"] = i.groups.map { it.toString() }
         m["accounts"] = mine.map { it.account ?: (it.type ?: "Phone") }.distinct()

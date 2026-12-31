@@ -93,7 +93,8 @@ class FinReaderModule : Module() {
     }
 
     // FinTrack as the phone's Phone app (call screens, dial pad, blocking).
-    Function("phoneApp") { mapOf("supported" to (android.os.Build.VERSION.SDK_INT >= 26), "isDefault" to PhoneApp.isDefault(ctx()), "canBlock" to PhoneApp.canBlock(ctx())) }
+    Function("phoneApp") { mapOf("supported" to (android.os.Build.VERSION.SDK_INT >= 26), "isDefault" to PhoneApp.isDefault(ctx()), "canBlock" to PhoneApp.canBlock(ctx()), "fullScreen" to PhoneApp.fullScreenAllowed(ctx()), "notifications" to PhoneApp.notificationsAllowed(ctx())) }
+    Function("openFullScreenSettings") { runCatching { startIntent(PhoneApp.fullScreenSettings(ctx())) }.isSuccess }
     Function("askPhoneApp") {
       val i = PhoneApp.requestIntent(ctx())
       val act = appContext.currentActivity
@@ -102,6 +103,7 @@ class FinReaderModule : Module() {
     Function("openDefaultApps") { startIntent(PhoneApp.settingsIntent()) }
     Function("sims") { PhoneApp.sims(ctx()) }
     Function("placeCall") { number: String, sim: String? -> PhoneApp.place(ctx(), number, sim) }
+    Function("videoCall") { number: String -> PhoneApp.place(ctx(), number, null, true) }
     Function("blockNumber") { number: String -> PhoneApp.block(ctx(), number) }
     Function("unblockNumber") { number: String -> PhoneApp.unblock(ctx(), number) }
     AsyncFunction("blockedNumbers") { PhoneApp.blocked(ctx()) }

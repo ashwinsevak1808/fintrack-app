@@ -88,6 +88,17 @@ class Caller(
   val tag get() = relation ?: folderLeaf ?: if (known) "Contact" else "Not in contacts"
   // Next to the tag: the folder when the tag is the relation, else the parent folder.
   val tagSide get() = if (relation != null) folder?.replace(" / ", " › ") else folderParent?.replace(" / ", " › ")
+  // "Work › Idealake › Designer": the folder that holds the company (or Work), then company and designation.
+  val crumb: List<String> get() {
+    if (company == null && job == null) return emptyList()
+    val co = company?.lowercase()
+    val f = folders.firstOrNull { p -> co != null && p.split(" / ").any { it.lowercase() == co } }
+      ?: folders.firstOrNull { it.substringBefore(" / ").lowercase() == "work" }
+    val parts = (f?.split(" / ") ?: emptyList()).toMutableList()
+    if (company != null && parts.none { it.equals(company, true) }) parts += company
+    if (job != null) parts += job
+    return parts
+  }
   val noteLine get() = note?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
 }
 
@@ -230,10 +241,15 @@ object Pending {
 class Tone(val base: Int, val blobs: IntArray, val dot: Int, val bar: IntArray, val ink: Int)
 
 object Ui {
-  const val WHITE = Color.WHITE
+  // Light when the phone is in light mode: text turns dark ink and the colours turn pastel.
+  @Volatile var light = false
+  const val PURE = Color.WHITE
+  private const val DARK_INK = 0xFF16121F.toInt()
+  val WHITE: Int get() = if (light) DARK_INK else Color.WHITE
   const val RED = 0xFFFF453A.toInt()
   const val GREEN = 0xFF30D158.toInt()
-  fun white(a: Float) = Color.argb((a * 255).toInt(), 255, 255, 255)
+  fun white(a: Float) = if (light) Color.argb((a * 255).toInt(), 0x16, 0x12, 0x1F) else Color.argb((a * 255).toInt(), 255, 255, 255)
+  fun isLight(ctx: Context) = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_NO
 
   val TONES = mapOf(
     "warm" to Tone(0xFF3B0A2A.toInt(), intArrayOf(0xFFFF7A45.toInt(), 0xFFE8366F.toInt(), 0xFF7B2CBF.toInt(), 0xFF1A0633.toInt()), 0xFFF97316.toInt(), intArrayOf(0xFFFFB38A.toInt(), 0xFFE8366F.toInt()), 0xFF2A0B3D.toInt()),
@@ -242,7 +258,15 @@ object Ui {
     "violet" to Tone(0xFF1E0B3B.toInt(), intArrayOf(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt(), 0xFF3B82F6.toInt(), 0xFF0B0420.toInt()), 0xFFA78BFA.toInt(), intArrayOf(0xFFC4B5FD.toInt(), 0xFF8B5CF6.toInt()), 0xFF2A1260.toInt()),
     "grey" to Tone(0xFF111318.toInt(), intArrayOf(0xFF475569.toInt(), 0xFF334155.toInt(), 0xFF1E293B.toInt(), 0xFF0B0D12.toInt()), 0xFFA1A1AA.toInt(), intArrayOf(0xFFCBD5E1.toInt(), 0xFF64748B.toInt()), 0xFF1E293B.toInt()),
   )
-  fun tone(k: String) = TONES[k] ?: TONES.getValue("violet")
+  private fun c(v: Long) = v.toInt()
+  val LIGHT_TONES = mapOf(
+    "warm" to Tone(c(0xFFFFF4EE), intArrayOf(c(0xFFFFC2A0), c(0xFFFFB3CC), c(0xFFD9C8FF), c(0xFFFFE6D6)), c(0xFFF97316), intArrayOf(c(0xFFFFB38A), c(0xFFE8366F)), Color.WHITE),
+    "blue" to Tone(c(0xFFEEF5FF), intArrayOf(c(0xFFA9D3FF), c(0xFF9EE6F0), c(0xFFC7CCFF), c(0xFFE2ECFF)), c(0xFF2563EB), intArrayOf(c(0xFF7DD3FC), c(0xFF2563EB)), Color.WHITE),
+    "green" to Tone(c(0xFFEEFBF4), intArrayOf(c(0xFFA7F3D0), c(0xFFD9F99D), c(0xFFBAE6FD), c(0xFFE2F7EC)), c(0xFF10B981), intArrayOf(c(0xFF6EE7B7), c(0xFF10B981)), Color.WHITE),
+    "violet" to Tone(c(0xFFF5F0FF), intArrayOf(c(0xFFD8C7FF), c(0xFFFBCFE8), c(0xFFC7D7FE), c(0xFFEDE6FF)), c(0xFF8B5CF6), intArrayOf(c(0xFFC4B5FD), c(0xFF8B5CF6)), Color.WHITE),
+    "grey" to Tone(c(0xFFF3F4F7), intArrayOf(c(0xFFDADDE6), c(0xFFE9E3F0), c(0xFFD5E3EA), c(0xFFECEEF3)), c(0xFF94A3B8), intArrayOf(c(0xFFCBD5E1), c(0xFF64748B)), Color.WHITE),
+  )
+  fun tone(k: String) = (if (light) LIGHT_TONES else TONES).let { it[k] ?: it.getValue("violet") }
 
   private val faces = HashMap<String, Typeface>()
   private fun face(ctx: Context, file: String, fallback: Typeface) = faces.getOrPut(file) { runCatching { Typeface.createFromAsset(ctx.assets, "fonts/$file") }.getOrNull() ?: fallback }
@@ -257,11 +281,14 @@ object Ui {
   fun round(color: Int, radius: Float): GradientDrawable = GradientDrawable().apply { setColor(color); cornerRadius = radius }
   fun oval(color: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
   // Smoked glass: dark see-through fill with a thin light edge.
+  // In light mode: frosted white with a bright edge.
+  private fun glassFill(alpha: Float) = if (light) Color.argb((minOf(0.85f, 0.4f + alpha * 0.6f) * 255).toInt(), 255, 255, 255) else Color.argb((alpha * 255).toInt(), 12, 4, 24)
+  private fun glassEdge() = if (light) Color.argb(240, 255, 255, 255) else Color.argb(31, 255, 255, 255)
   fun glass(ctx: Context, radius: Float, alpha: Float = 0.34f): GradientDrawable = GradientDrawable().apply {
-    setColor(Color.argb((alpha * 255).toInt(), 12, 4, 24)); cornerRadius = radius; setStroke(dp(ctx, 1f), white(0.12f))
+    setColor(glassFill(alpha)); cornerRadius = radius; setStroke(dp(ctx, 1f), glassEdge())
   }
   fun glassOval(ctx: Context, alpha: Float = 0.34f): GradientDrawable = GradientDrawable().apply {
-    shape = GradientDrawable.OVAL; setColor(Color.argb((alpha * 255).toInt(), 12, 4, 24)); setStroke(dp(ctx, 1f), white(0.12f))
+    shape = GradientDrawable.OVAL; setColor(glassFill(alpha)); setStroke(dp(ctx, 1f), glassEdge())
   }
 
   fun icon(ctx: Context, name: String, color: Int = WHITE): Drawable? {
@@ -338,7 +365,8 @@ class MeshView(ctx: Context) : View(ctx) {
       p.shader = LinearGradient(0f, bh * 0.45f, 0f, bh, Color.TRANSPARENT, tone.base, Shader.TileMode.CLAMP)
       c.drawRect(0f, bh * 0.45f, w, bh + 1, p)
     }
-    p.shader = LinearGradient(0f, h * 0.3f, 0f, h, intArrayOf(Color.TRANSPARENT, Color.argb((fade * 0.42f * 255).toInt(), 0, 0, 0), Color.argb((fade * 255).toInt(), 0, 0, 0)), floatArrayOf(0f, 0.32f, 1f), Shader.TileMode.CLAMP)
+    val (sr, sg, sb) = if (Ui.light) Triple(Color.red(tone.base), Color.green(tone.base), Color.blue(tone.base)) else Triple(0, 0, 0)
+    p.shader = LinearGradient(0f, h * 0.3f, 0f, h, intArrayOf(Color.TRANSPARENT, Color.argb((fade * 0.42f * 255).toInt(), sr, sg, sb), Color.argb((fade * 255).toInt(), sr, sg, sb)), floatArrayOf(0f, 0.32f, 1f), Shader.TileMode.CLAMP)
     c.drawRect(0f, 0f, w, h, p)
     p.shader = null
     c.drawRect(0f, 0f, w, h, grainPaint)

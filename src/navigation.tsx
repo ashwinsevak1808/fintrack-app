@@ -24,11 +24,8 @@ import { MarketsScreen, QuoteScreen } from './screens/MarketsScreen';
 import { CardActivityScreen } from './screens/CardActivityScreen';
 import { BillsScreen } from './screens/BillsScreen';
 import { BackupScreen, SheetAutoSync } from './screens/BackupScreen';
-import { ContactsScreen } from './screens/ContactsScreen';
-import { ContactScreen } from './screens/ContactScreen';
-import { ContactFolderScreen, DuplicatesScreen } from './screens/ContactFolderScreen';
-import { DialerScreen } from './screens/DialerScreen';
-import { ContactEditScreen } from './screens/ContactEditScreen';
+import { DuplicatesScreen } from './screens/ContactFolderScreen';
+import { ContactPage, ContactsHome, Dialer, EditContact, FolderScreen, SortFoldersScreen, ToastHost } from './contacts';
 import { CallsScreen } from './screens/CallsScreen';
 import { ContactPrefsSync, PendingOpen } from './ui/calls';
 import { ReportScreen } from './screens/ReportScreen';
@@ -171,12 +168,13 @@ export function AppNavigator() {
         <Stack.Screen name="Entries" component={ActivityScreen} />
         <Stack.Screen name="Bills" component={BillsScreen} />
         <Stack.Screen name="Backup" component={BackupScreen} />
-        <Stack.Screen name="Contacts" component={ContactsScreen} />
-        <Stack.Screen name="Contact" component={ContactScreen} />
-        <Stack.Screen name="ContactFolder" component={ContactFolderScreen} />
+        <Stack.Screen name="Contacts" component={ContactsHome} />
+        <Stack.Screen name="Contact" component={ContactPage} />
+        <Stack.Screen name="ContactFolder" component={FolderScreen} />
+        <Stack.Screen name="SortFolders" component={SortFoldersScreen} options={sheet} />
         <Stack.Screen name="Duplicates" component={DuplicatesScreen} />
-        <Stack.Screen name="ContactEdit" component={ContactEditScreen} />
-        <Stack.Screen name="Dialer" component={DialerScreen} options={sheet} />
+        <Stack.Screen name="ContactEdit" component={EditContact} options={sheet} />
+        <Stack.Screen name="Dialer" component={Dialer} options={sheet} />
         <Stack.Screen name="Calls" component={CallsScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Allocation" component={AllocationScreen} />
@@ -185,6 +183,7 @@ export function AppNavigator() {
         <Stack.Screen name="StartMonth" component={StartMonthScreen} options={sheet} />
         <Stack.Screen name="AddCard" component={AddCardScreen} options={sheet} />
       </Stack.Navigator>
+      <ToastHost />
     </NavigationContainer>
   );
 }

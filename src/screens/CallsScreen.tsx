@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ban, Check, Grip, PhoneCall, ShieldCheck } from 'lucide-react-native';
 import { C, F } from '../theme';
-import { askPhoneApp, blockNumber, blockedNumbers, isSample, openDefaultApps, phoneAppOffered, phoneAppState, unblockNumber } from '../lib/contacts';
+import { askPhoneApp, blockNumber, blockedNumbers, isSample, openDefaultApps, openFullScreenSettings, phoneAppOffered, phoneAppState, unblockNumber } from '../lib/contacts';
 import { BackButton, Button, Card, Choice, Divider, Field, IconCircle, T, thud } from '../ui/kit';
 import { CallPreview, PreviewState } from '../ui/calls';
 
@@ -64,6 +64,15 @@ export function CallsScreen({ navigation }: any) {
             <Button title="Turn on call screen" Icon={PhoneCall} onPress={async () => { if (!isSample) await askPhoneApp(); setTimeout(refresh, 600); }} />
           </Card>
         )}
+        {on && (state.fullScreen === false || state.notifications === false) ? (
+          <Card style={{ gap: 10 }}>
+            <T v="title">Calls only show a banner</T>
+            <T v="label">{state.notifications === false
+              ? 'Notifications are off for FinTrack, so a call on the lock screen can be missed. Turn them on, and keep “Incoming calls” on.'
+              : 'Android has “Full-screen notifications” turned off for FinTrack, so on the lock screen a call may show only a banner. Turn it on to always get the full call screen.'}</T>
+            <Button title={state.notifications === false ? 'Turn on notifications' : 'Allow full-screen calls'} onPress={openFullScreenSettings} />
+          </Card>
+        ) : null}
 
         <Card style={{ gap: 4 }}>
           <T v="title" style={{ marginBottom: 6 }}>What it does</T>

@@ -86,9 +86,11 @@ class CallActivity : Activity() {
   private lateinit var folder: TextView
   private lateinit var name: TextView
   private lateinit var role: TextView
-  private lateinit var star: ImageView
-  private lateinit var nick: TextView
-  private lateinit var ctxLine: TextView
+  private lateinit var nameRow: LinearLayout
+  private lateinit var flip: FrameLayout
+  private lateinit var flipIcon: ImageView
+  private var showNumber = false
+  private var conf = 0
   private lateinit var chips: LinearLayout
   private lateinit var mid: FrameLayout
   private lateinit var details: LinearLayout
@@ -124,9 +126,12 @@ class CallActivity : Activity() {
     if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
     else window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    Ui.light = Ui.isLight(this)
+    tone = Ui.tone("violet")
     window.statusBarColor = Color.TRANSPARENT
-    window.navigationBarColor = Color.BLACK
-    window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    window.navigationBarColor = if (Ui.light) 0xFFF3F4F7.toInt() else Color.BLACK
+    window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+      (if (Ui.light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0) else 0)
     build()
     setContentView(root)
     prox = runCatching {
@@ -204,7 +209,7 @@ class CallActivity : Activity() {
   }
 
   private fun solid(icon: String, color: Int, size: Int, rot: Float, desc: String, onTap: () -> Unit) = FrameLayout(this).apply {
-    background = Ui.oval(color); addView(img(icon, (size * 0.42f).toInt(), Ui.WHITE, rot)); contentDescription = desc
+    background = Ui.oval(color); addView(img(icon, (size * 0.42f).toInt(), Ui.PURE, rot)); contentDescription = desc
     elevation = dp(10f).toFloat()
     tapping(this, onTap)
   }
@@ -226,7 +231,7 @@ class CallActivity : Activity() {
       letterSpacing = -0.05f
       addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
         val t = v as TextView
-        t.paint.shader = LinearGradient(0f, 0f, 0f, t.height.toFloat() * 0.85f, Ui.white(0.34f), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        t.paint.shader = LinearGradient(0f, 0f, 0f, t.height.toFloat() * 0.85f, Ui.white(if (Ui.light) 0.12f else 0.34f), Color.TRANSPARENT, Shader.TileMode.CLAMP)
       }
     }
     root.addView(mono, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
@@ -272,7 +277,7 @@ class CallActivity : Activity() {
 
     identity = col()
     val tagRow = row()
-    val tg = row().apply { setPadding(dp(11), 0, dp(11), 0); background = Ui.round(Ui.white(0.92f), dp(9f).toFloat()) }
+    val tg = row().apply { setPadding(dp(11), 0, dp(11), 0); background = Ui.round(Color.argb(235, 255, 255, 255), dp(9f).toFloat()) }
     tagDot = dot(tone.dot)
     tg.addView(tagDot)
     tag = bold(12.5f, 0xFF111111.toInt()).apply { setPadding(dp(7), 0, 0, 0) }
@@ -280,17 +285,20 @@ class CallActivity : Activity() {
     tagRow.addView(tg, LinearLayout.LayoutParams(-2, dp(28)))
     folder = semi(12.5f, Ui.white(0.75f)).apply { setPadding(dp(10), 0, 0, 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     tagRow.addView(folder, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    star = ImageView(this).apply { setImageDrawable(Ui.icon(this@CallActivity, "star", 0xFFFFD166.toInt())); contentDescription = "Favourite"; visibility = View.GONE }
-    tagRow.addView(star, LinearLayout.LayoutParams(dp(22), dp(22)).apply { leftMargin = dp(8) })
     identity.addView(tagRow, lp(-1))
+    // Name, with a small ⇄ beside it that shows the number in its place.
+    nameRow = row(Gravity.BOTTOM)
     name = heavy(50f).apply { letterSpacing = -0.04f; setLineSpacing(0f, 0.92f); maxLines = 3; ellipsize = TextUtils.TruncateAt.END }
-    identity.addView(name, lp(-1, top = dp(12)))
-    nick = med(14f, Ui.white(0.7f)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE }
-    identity.addView(nick, lp(-1, top = dp(6)))
-    role = semi(15f, Ui.white(0.86f)).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+    name.maxWidth = nameRoom()
+    nameRow.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    flip = FrameLayout(this).apply {
+      background = Ui.glassOval(this@CallActivity); addView(img("swap", 18).also { flipIcon = it }); contentDescription = "Show number"
+      tapping(this) { showNumber = !showNumber; who?.let { paintName(it, conf) } }
+    }
+    nameRow.addView(flip, LinearLayout.LayoutParams(dp(34), dp(34)).apply { leftMargin = dp(10); bottomMargin = dp(8) })
+    identity.addView(nameRow, lp(-1, top = dp(12)))
+    role = semi(15f, Ui.white(0.72f)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     identity.addView(role, lp(-1, top = dp(10)))
-    ctxLine = med(13f, Ui.white(0.62f)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    identity.addView(ctxLine, lp(-1, top = dp(5)))
     content.addView(identity, lp(-1))
 
     chips = col()
@@ -584,7 +592,8 @@ class CallActivity : Activity() {
   /* ================= showing ================= */
 
   private fun bind(c: Caller, conference: Int = 0) {
-    who = c
+    if (who?.number != c.number) showNumber = false
+    who = c; conf = conference
     tone = Ui.tone(c.tone)
     mesh.tone = tone
     val ph = Ui.photo(this, c)
@@ -594,23 +603,7 @@ class CallActivity : Activity() {
     tagDot.background = Ui.oval(tone.dot)
     tag.text = if (conference > 0) "Conference" else c.tag
     folder.text = if (conference > 0) "" else c.tagSide ?: ""
-    star.visibility = if (c.starred && conference == 0) View.VISIBLE else View.GONE
-    val title = if (conference > 0) "Conference call" else c.title
-    // Last word on its own line: "Dr. Ramesh / Patil", "Rohan / Mehta".
-    val split = { t: String -> val w = t.trim(); val k = w.lastIndexOf(' '); if (k > 0) w.substring(0, k) + "\n" + w.substring(k + 1) else w }
-    name.text = if (c.name != null || conference > 0) split(title) else split(CallerInfo.pretty(c.number))
-    nick.text = c.nickname?.let { "aka $it" } ?: ""
-    nick.visibility = if (c.nickname != null && conference == 0) View.VISIBLE else View.GONE
-    val phone = listOfNotNull(CallerInfo.pretty(c.number).ifBlank { null }, c.label).joinToString(" · ")
-    role.text = when {
-      conference > 0 -> "$conference people"
-      c.role != null -> c.role
-      c.known -> phone
-      else -> "Mobile · not saved"
-    }
-    // Quiet context under it: the first line of the note ("Nandli Sagora") and the number.
-    ctxLine.text = if (conference > 0) "" else listOfNotNull(c.noteLine, if (c.role != null && c.name != null) CallerInfo.pretty(c.number).ifBlank { null } else null).joinToString("  ·  ")
-    ctxLine.visibility = if (ctxLine.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+    paintName(c, conference)
     listOf(bMute, bKeypad, bSpeaker, bHold, bExtra, oSpeaker, oMute).forEach { it.retint() }
     stats = null; chips.removeAllViews()
     val number = c.number
@@ -619,6 +612,51 @@ class CallActivity : Activity() {
       ui.post { if (who === c) { stats = s; fillChips(); if (panel == "details") fillDetails() } }
     }.start()
   }
+
+  // The name (last word on its own line), or the number on one line; under it Work › Idealake › Designer.
+  private fun paintName(c: Caller, conference: Int) {
+    val split = { t: String -> val w = t.trim(); val k = w.lastIndexOf(' '); if (k > 0) w.substring(0, k) + "\n" + w.substring(k + 1) else w }
+    val hasName = c.name != null && conference == 0
+    flip.visibility = if (hasName && CallerInfo.pretty(c.number).isNotBlank()) View.VISIBLE else View.GONE
+    flip.background = if (showNumber) Ui.oval(Ui.WHITE) else Ui.glassOval(this)
+    flipIcon.setImageDrawable(Ui.icon(this, "swap", if (showNumber) tone.ink else Ui.WHITE))
+    val full = if (compact) 40f else 50f
+    if (showNumber && hasName) {
+      val n = CallerInfo.pretty(c.number)
+      name.maxLines = 1; name.text = n
+      // Shrink until the whole number fits on one line next to the ⇄.
+      val room = nameRoom() - dp(4).toFloat()
+      val pt = android.graphics.Paint(name.paint)
+      var sp = full
+      while (sp > 18f) { pt.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics); if (pt.measureText(n) <= room) break; sp -= 1f }
+      name.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+      role.text = listOfNotNull(c.name, c.label ?: "Mobile").joinToString("  ·  ")
+      role.visibility = View.VISIBLE
+      return
+    }
+    name.maxLines = 3
+    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, full)
+    name.text = if (conference > 0) split("Conference call") else if (c.name != null) split(c.title) else split(CallerInfo.pretty(c.number))
+    val parts = c.crumb
+    when {
+      conference > 0 -> role.text = "$conference people"
+      parts.isNotEmpty() -> {
+        val sb = android.text.SpannableStringBuilder()
+        parts.forEachIndexed { i, p ->
+          if (i > 0) { val s0 = sb.length; sb.append("  ›  "); sb.setSpan(android.text.style.ForegroundColorSpan(Ui.white(0.4f)), s0, sb.length, 0) }
+          val s0 = sb.length; sb.append(p)
+          if (i == parts.lastIndex) { sb.setSpan(android.text.style.ForegroundColorSpan(Ui.WHITE), s0, sb.length, 0); sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), s0, sb.length, 0) }
+        }
+        role.text = sb
+      }
+      !c.known && c.name == null -> role.text = "Mobile · not saved"
+      else -> role.text = ""
+    }
+    role.visibility = if (role.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+  }
+
+  // Screen width less the side padding and the ⇄ button beside the name.
+  private fun nameRoom() = resources.displayMetrics.widthPixels - dp(44) - dp(46)
 
   private fun show(v: View?) { listOf(incoming, outgoing, active, keypad, endOnly).forEach { it.visibility = if (it == v) View.VISIBLE else View.GONE } }
   private fun showMid(v: View?) {
@@ -630,7 +668,7 @@ class CallActivity : Activity() {
   private fun setCompact(on: Boolean) {
     if (compact == on) return
     compact = on
-    name.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) 40f else 50f)
+    who?.let { paintName(it, conf) } ?: name.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) 40f else 50f)
     mono.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) 150f else 210f)
     root.requestApplyInsets()
   }
@@ -804,7 +842,7 @@ class CallActivity : Activity() {
       val (ic, l, tint) = t
       tiles.addView(col().apply {
         setPadding(dp(14), dp(14), dp(14), dp(14)); background = Ui.glass(this@CallActivity, dp(20f).toFloat())
-        addView(FrameLayout(context).apply { background = Ui.oval(tint); addView(img(ic, 19)) }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        addView(FrameLayout(context).apply { background = Ui.oval(tint); addView(img(ic, 19, Ui.PURE)) }, LinearLayout.LayoutParams(dp(38), dp(38)))
         addView(bold(13.5f).apply { text = l; maxLines = 1 }, lp(top = dp(14)))
         tapping(this) { stopClosing(); f() }
       }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) leftMargin = dp(10) })
@@ -880,7 +918,7 @@ class CallActivity : Activity() {
         val h = if (v == 0) Ui.dp(context, 4f).toFloat() else maxOf(Ui.dp(context, 12f).toFloat(), maxH * v / max)
         val top = height - labH - h
         p.shader = if (v == 0) null else LinearGradient(0f, top, 0f, top + h, colors[0], colors[1], Shader.TileMode.CLAMP)
-        p.color = if (v == 0) Ui.white(0.15f) else Color.WHITE
+        p.color = if (v == 0) Ui.white(0.15f) else Ui.WHITE
         c.drawRoundRect(RectF(x, top, x + bw, top + h), r, r, p)
         if (v > 0) c.drawText("$v", x + bw / 2, top - Ui.dp(context, 5f), num)
         c.drawText(labels[i], x + bw / 2, height.toFloat() - Ui.dp(context, 2f), lab)

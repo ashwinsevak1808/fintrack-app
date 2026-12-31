@@ -21,6 +21,13 @@ object PhoneApp {
 
   fun isDefault(ctx: Context): Boolean = runCatching { tm(ctx).defaultDialerPackage == ctx.packageName }.getOrDefault(false)
 
+  // Android 14+ lets people turn off "full-screen notifications" per app; calls then only show a banner when locked.
+  fun fullScreenAllowed(ctx: Context): Boolean = if (Build.VERSION.SDK_INT >= 34) runCatching { ctx.getSystemService(android.app.NotificationManager::class.java)!!.canUseFullScreenIntent() }.getOrDefault(true) else true
+  fun notificationsAllowed(ctx: Context): Boolean = runCatching { ctx.getSystemService(android.app.NotificationManager::class.java)!!.areNotificationsEnabled() }.getOrDefault(true)
+  fun fullScreenSettings(ctx: Context): Intent =
+    if (Build.VERSION.SDK_INT >= 34) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:" + ctx.packageName))
+    else Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+
   fun requestIntent(ctx: Context): Intent? {
     if (Build.VERSION.SDK_INT >= 29) {
       val rm = ctx.getSystemService(RoleManager::class.java) ?: return null
@@ -45,12 +52,13 @@ object PhoneApp {
   }
 
   @SuppressLint("MissingPermission")
-  fun place(ctx: Context, number: String, sim: String?): Boolean {
+  fun place(ctx: Context, number: String, sim: String?, video: Boolean = false): Boolean {
     if (ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return false
     val extras = Bundle()
     if (!sim.isNullOrBlank() && ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
       runCatching { tm(ctx).callCapablePhoneAccounts.firstOrNull { it.id == sim } }.getOrNull()?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
     }
+    if (video) extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
     return runCatching { tm(ctx).placeCall(Uri.fromParts("tel", number, null), extras); true }.getOrDefault(false)
   }
 

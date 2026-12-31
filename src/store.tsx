@@ -5,6 +5,10 @@ import { DEFAULT_NOTIF, DEFAULT_PROFILE } from './data/seed';
 import { monthKey, nextDue, todayISO, uid } from './lib/format';
 import { secureDel, secureSet, vaultKey } from './lib/secure';
 
+// Contacts settings, kept on this phone only (never in the Sheet backup): your Google account, accounts to hide,
+// and each folder's colour and icon (keyed by its lower-case path).
+export interface ContactPrefs { main?: string; hidden?: string[]; folders?: Record<string, { color?: string; icon?: string }>; recent?: string[] }
+
 const KEY = 'fintrack:v2';
 const OLD_KEY = 'fintrack:v1';
 
@@ -31,7 +35,7 @@ export interface Data {
   bills?: Bill[];
   folders?: ContactFolder[];
   people?: Record<string, PersonMeta>;            // contact lookup key -> folders and note
-  contactPrefs?: { main?: string; hidden?: string[] }; // your Google account (the only one FinTrack changes) and accounts to hide; this phone only
+  contactPrefs?: ContactPrefs; // your Google account (the only one FinTrack changes) and accounts to hide; this phone only
   watch?: WatchItem[];                                // stocks and funds you follow                                    // SMS / statement lines already imported, so they never come in twice
 }
 
@@ -92,7 +96,7 @@ interface Store extends Data {
   saveFolder: (f: ContactFolder) => void;
   removeFolder: (id: string) => void;
   setFolder: (keys: string[], folder: string, on: boolean) => void;
-  setContactPrefs: (p: { main?: string; hidden?: string[] }) => void;
+  setContactPrefs: (p: ContactPrefs) => void;
   setPersonNote: (key: string, note: string) => void;
   setPersonInfo: (key: string, info: { relation?: string; role?: string }) => void;
   removeBill: (id: string) => void;
