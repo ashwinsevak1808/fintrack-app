@@ -62,6 +62,8 @@ export function PendingOpen({ nav }: { nav: React.RefObject<NavigationContainerR
         if (!n?.isReady()) { if (tries++ < 20) setTimeout(open, 250); return; }
         if (p.screen === 'Dialer') n.navigate('Dialer', { number: p.number });
         else if (p.screen === 'Contact') { reload(); n.navigate('Contact', { number: p.number }); }
+        else if (p.screen === 'Recents') n.navigate('Contacts', { screen: 'Recents' });
+        else if (p.screen === 'ContactEdit') n.navigate('ContactEdit', { number: p.number });
       };
       open();
     };

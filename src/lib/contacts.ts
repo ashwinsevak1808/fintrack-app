@@ -43,6 +43,7 @@ const Native = requireOptionalNativeModule<{
   joinContacts(ids: string[]): Promise<number>;
   phoneApp?(): { supported: boolean; isDefault: boolean; canBlock: boolean; fullScreen?: boolean; notifications?: boolean };
   openFullScreenSettings?(): boolean;
+  clearMissed?(): void;
   askPhoneApp?(): boolean;
   openDefaultApps?(): void;
   sims?(): Sim[];
@@ -442,6 +443,8 @@ export async function askPhoneApp() {
 }
 export const openDefaultApps = () => { if (android) Native!.openDefaultApps?.(); };
 // Android 14+: the switch that lets calls open full screen over the lock screen.
+// Opening Recents clears FinTrack's missed-call notifications, as the phone's own dialer does.
+export const clearMissed = () => { if (android) Native?.clearMissed?.(); };
 export const openFullScreenSettings = () => { if (android) Native!.openFullScreenSettings?.(); };
 export const sims = (): Sim[] => { try { return android ? Native!.sims?.() ?? [] : []; } catch { return []; } };
 export function placeCall(number: string, sim?: string) {

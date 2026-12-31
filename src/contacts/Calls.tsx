@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { ArrowDownLeft, ArrowUpRight, Ban, Phone, PhoneMissed, PhoneOff } from 'lucide-react-native';
-import { Call, Contact, askPermissions, canSeeCalls, digits, placeCall } from '../lib/contacts';
+import { Call, Contact, askPermissions, canSeeCalls, clearMissed, digits, placeCall } from '../lib/contacts';
 import { tap } from '../ui/kit';
 import { Pal, usePal, useFolderStyle } from './theme';
 import { BigTitle, Btn, CScreen, Card, Face, MiniFolder, Pill, Primary, Section, Txt } from './ui';
@@ -44,7 +44,7 @@ export function RecentsTab({ navigation }: any) {
   const { calls, byNumber, reload } = useBook();
   const [ok, allow] = useCallsAllowed();
   const [f, setF] = useState<F>('all');
-  useFocusEffect(useCallback(() => { reload(); }, []));
+  useFocusEffect(useCallback(() => { reload(); clearMissed(); }, []));
   const back = useMemo(() => toCallBack(calls), [calls]);
   const missedN = useMemo(() => calls.filter((k) => k.type === 'missed' && Date.now() - k.date < 7 * 86400000).length, [calls]);
   const items = useMemo(() => {

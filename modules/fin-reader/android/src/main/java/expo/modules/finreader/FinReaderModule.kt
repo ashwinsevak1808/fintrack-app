@@ -94,6 +94,7 @@ class FinReaderModule : Module() {
 
     // FinTrack as the phone's Phone app (call screens, dial pad, blocking).
     Function("phoneApp") { mapOf("supported" to (android.os.Build.VERSION.SDK_INT >= 26), "isDefault" to PhoneApp.isDefault(ctx()), "canBlock" to PhoneApp.canBlock(ctx()), "fullScreen" to PhoneApp.fullScreenAllowed(ctx()), "notifications" to PhoneApp.notificationsAllowed(ctx())) }
+    Function("clearMissed") { MissedCalls.clear(ctx(), null) }
     Function("openFullScreenSettings") { runCatching { startIntent(PhoneApp.fullScreenSettings(ctx())) }.isSuccess }
     Function("askPhoneApp") {
       val i = PhoneApp.requestIntent(ctx())

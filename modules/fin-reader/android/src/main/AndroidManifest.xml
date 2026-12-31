@@ -49,5 +49,18 @@
     </activity>
 
     <receiver android:name="expo.modules.finreader.CallActionReceiver" android:exported="false" />
+    <receiver android:name="expo.modules.finreader.MissedActionReceiver" android:exported="false" />
+    <receiver android:name="expo.modules.finreader.TelecomMissedReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+      </intent-filter>
+    </receiver>
+    <activity
+      android:name="expo.modules.finreader.NotifOpenActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
   </application>
 </manifest>
